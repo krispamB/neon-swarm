@@ -11,10 +11,9 @@
   # HTTP-only libSQL client bundles cleanly with esbuild (no native binaries).
   node_bundler = "esbuild"
 
-# `netlify dev` builds the static assets once, then serves them and the
-# function locally. For the richer local loop (hot reload + local SQLite
-# fallback) use `bun run dev` against server.ts instead.
+# `netlify dev` serves the pre-built static assets and the function locally.
+# Run `bun run build` first to populate dist/. For the richer local loop
+# (hot reload + local SQLite fallback) use `bun run dev` against server.ts.
 [dev]
-  command = "bun run build"
   publish = "dist"
   framework = "#static"
