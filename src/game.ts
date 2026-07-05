@@ -402,6 +402,16 @@ export class Game {
     if (this.input.pressed("ArrowDown")) this.entrySel = (this.entrySel + ENTRY_COLS) % ENTRY_CELLS;
     if (this.input.pressed("Space")) this.entryActivate(this.entrySel);
 
+    // bail out without saving — score wasn't good enough
+    if (this.input.pressed("Escape")) {
+      this.start();
+      return;
+    }
+    if (this.input.clicked && this.pointIn(this.input.clickX, this.input.clickY, this.entryRestartRect())) {
+      this.start();
+      return;
+    }
+
     if (this.input.clicked) {
       const { cols, cell, gx, gy } = this.entryLayout();
       const cx = Math.floor((this.input.clickX - gx) / cell);
@@ -1001,6 +1011,15 @@ export class Game {
     return { cols: ENTRY_COLS, rows: ENTRY_ROWS, cell, gx, gy };
   }
 
+  private entryRestartRect(): Rect {
+    const s = this.us();
+    const { cell, gy } = this.entryLayout();
+    const w = 260 * s;
+    const h = 40 * s;
+    const y = gy + ENTRY_ROWS * cell + 58 * s;
+    return { x: this.w / 2 - w / 2, y, w, h };
+  }
+
   private renderEntry(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = "rgba(5,6,15,0.55)";
     ctx.fillRect(0, 0, this.w, this.h);
@@ -1083,6 +1102,10 @@ export class Game {
       PALETTE.dim,
       "center",
     );
+
+    // discard-and-retry button for when the run wasn't worth saving
+    const restart = this.entryRestartRect();
+    this.drawButton(ctx, restart, "RESTART · DON'T SAVE", fs(12));
   }
 
   // -------------------------------------------------- celebration screens
