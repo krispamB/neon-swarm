@@ -1,0 +1,18 @@
+# dependencies
+node_modules/
+
+# environment — real credentials never get committed
+.env
+.env.*
+!.env.example
+
+# local fallback leaderboard database
+scores.local.db
+scores.local.db-*
+
+# build output
+dist/
+
+# logs & OS noise
+*.log
+.DS_Store
