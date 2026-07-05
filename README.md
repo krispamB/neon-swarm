@@ -31,7 +31,38 @@ Without those set, the server falls back to a local `scores.local.db` SQLite fil
 
 - `bun run dev` — hot-reloading dev server
 - `bun run start` — start the server
+- `bun run build` — bundle the static site into `dist/`
 - `bun run typecheck` — type-check with `tsc --noEmit`
+
+## Deploying to Netlify
+
+The app is set up for Netlify out of the box (`netlify.toml`):
+
+- **Static frontend** — `bun run build` bundles `index.html` and the `src/`
+  TypeScript into `dist/`, which Netlify publishes.
+- **Leaderboard API** — `netlify/functions/scores.mts` is a serverless
+  function mapped to `/api/scores`, so the client's existing fetch calls work
+  unchanged.
+
+Netlify's serverless functions are stateless, so the local SQLite fallback
+isn't available there — **a Turso database is required in production**. Set
+these environment variables in your Netlify site (Site settings → Environment
+variables):
+
+- `TURSO_DATABASE_URL`
+- `TURSO_AUTH_TOKEN`
+
+Then deploy:
+
+```bash
+# one-off from the CLI
+netlify deploy --build --prod
+
+# or connect the GitHub repo in the Netlify UI for automatic deploys
+```
+
+Without the Turso variables set, the game still loads and plays; only the
+online leaderboard returns a 503.
 
 ## Project layout
 
