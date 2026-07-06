@@ -29,6 +29,12 @@ window.addEventListener("pointerdown", unlock);
 window.addEventListener("keydown", unlock);
 window.addEventListener("touchend", unlock);
 
+// auto-pause mid-run when the tab is hidden (switched away or minimized) —
+// rAF stops in background tabs but the WebAudio music would keep playing
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) game.autoPause();
+});
+
 let last = performance.now();
 function frame(now: number): void {
   const dt = Math.min(1 / 30, (now - last) / 1000);

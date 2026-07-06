@@ -230,9 +230,29 @@ export class Game {
     if (this.input.pressed("Escape")) this.state = "menu";
   }
 
+  private setPaused(p: boolean): void {
+    if (this.paused === p) return;
+    this.paused = p;
+    if (p) this.audio.stopMusic();
+    else this.audio.startMusic();
+  }
+
+  /** Called when the tab is hidden — only meaningful mid-run. */
+  autoPause(): void {
+    if (this.state === "playing") this.setPaused(true);
+  }
+
   private updatePlaying(dt: number): void {
-    if (this.input.pressed("KeyP") || this.input.pressed("Escape")) this.paused = !this.paused;
-    if (this.paused) return;
+    const wasPaused = this.paused;
+    if (this.input.pressed("KeyP") || this.input.pressed("Escape")) {
+      this.setPaused(!this.paused);
+    } else if (this.input.clicked && this.pointIn(this.input.clickX, this.input.clickY, this.pauseRect())) {
+      this.setPaused(!this.paused);
+    } else if (this.paused && this.input.clicked) {
+      this.setPaused(false);
+    }
+    // swallow the toggle frame so the resuming click/tap doesn't also fire a shot
+    if (this.paused || wasPaused) return;
 
     // slow motion eases in on player death, then back out
     this.slowmo = Math.max(0, this.slowmo - dt);
@@ -874,12 +894,43 @@ export class Game {
       ctx.globalAlpha = 1;
     }
 
+    this.renderPauseButton(ctx);
+
     if (this.paused) {
       ctx.fillStyle = "rgba(5,6,15,0.6)";
       ctx.fillRect(0, 0, this.w, this.h);
       this.text(ctx, "PAUSED", this.w / 2, this.h / 2, 44 * s2, PALETTE.text, "center", 20, 900);
-      this.text(ctx, "P TO RESUME", this.w / 2, this.h / 2 + 44, 14 * s2, PALETTE.dim, "center");
+      this.text(
+        ctx,
+        this.input.isTouch ? "TAP TO RESUME" : "P OR CLICK TO RESUME",
+        this.w / 2,
+        this.h / 2 + 44,
+        14 * s2,
+        PALETTE.dim,
+        "center",
+      );
     }
+  }
+
+  private pauseRect(): Rect {
+    const s2 = 0.7 + 0.3 * this.us();
+    const pad = 24 * s2;
+    const size = 34 * s2;
+    return { x: this.w - pad - size + 4, y: pad + 62 * s2, w: size, h: size };
+  }
+
+  private renderPauseButton(ctx: CanvasRenderingContext2D): void {
+    const r = this.pauseRect();
+    ctx.save();
+    ctx.strokeStyle = PALETTE.dim;
+    ctx.globalAlpha = 0.75;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = PALETTE.text;
+    const bw = r.w * 0.13;
+    ctx.fillRect(r.x + r.w * 0.34 - bw / 2, r.y + r.h * 0.28, bw, r.h * 0.44);
+    ctx.fillRect(r.x + r.w * 0.66 - bw / 2, r.y + r.h * 0.28, bw, r.h * 0.44);
+    ctx.restore();
   }
 
   private menuHsRect(): Rect {
