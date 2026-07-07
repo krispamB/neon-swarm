@@ -244,6 +244,13 @@ export class Game {
 
   private updatePlaying(dt: number): void {
     const wasPaused = this.paused;
+    if (
+      this.input.pressed("KeyR") ||
+      (this.input.clicked && this.pointIn(this.input.clickX, this.input.clickY, this.restartRect()))
+    ) {
+      this.start();
+      return;
+    }
     if (this.input.pressed("KeyP") || this.input.pressed("Escape")) {
       this.setPaused(!this.paused);
     } else if (this.input.clicked && this.pointIn(this.input.clickX, this.input.clickY, this.pauseRect())) {
@@ -895,6 +902,7 @@ export class Game {
     }
 
     this.renderPauseButton(ctx);
+    this.renderRestartButton(ctx);
 
     if (this.paused) {
       ctx.fillStyle = "rgba(5,6,15,0.6)";
@@ -909,6 +917,18 @@ export class Game {
         PALETTE.dim,
         "center",
       );
+      this.text(
+        ctx,
+        this.input.isTouch ? "↻ TO RESTART" : "R TO RESTART",
+        this.w / 2,
+        this.h / 2 + 70,
+        14 * s2,
+        PALETTE.dim,
+        "center",
+      );
+      // the pause overlay covers the HUD, so redraw the buttons on top
+      this.renderPauseButton(ctx);
+      this.renderRestartButton(ctx);
     }
   }
 
@@ -930,6 +950,47 @@ export class Game {
     const bw = r.w * 0.13;
     ctx.fillRect(r.x + r.w * 0.34 - bw / 2, r.y + r.h * 0.28, bw, r.h * 0.44);
     ctx.fillRect(r.x + r.w * 0.66 - bw / 2, r.y + r.h * 0.28, bw, r.h * 0.44);
+    ctx.restore();
+  }
+
+  private restartRect(): Rect {
+    const s2 = 0.7 + 0.3 * this.us();
+    const p = this.pauseRect();
+    return { x: p.x, y: p.y + p.h + 10 * s2, w: p.w, h: p.h };
+  }
+
+  private renderRestartButton(ctx: CanvasRenderingContext2D): void {
+    const r = this.restartRect();
+    ctx.save();
+    ctx.strokeStyle = PALETTE.dim;
+    ctx.globalAlpha = 0.75;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    // circular-arrow glyph
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    const rad = r.w * 0.24;
+    const a0 = -TAU * 0.3;
+    const a1 = TAU * 0.45;
+    ctx.strokeStyle = PALETTE.text;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, a0, a1);
+    ctx.stroke();
+    const ex = cx + Math.cos(a1) * rad;
+    const ey = cy + Math.sin(a1) * rad;
+    const tx = -Math.sin(a1);
+    const ty = Math.cos(a1);
+    const nx = Math.cos(a1);
+    const ny = Math.sin(a1);
+    const ah = r.w * 0.16;
+    ctx.fillStyle = PALETTE.text;
+    ctx.beginPath();
+    ctx.moveTo(ex + tx * ah, ey + ty * ah);
+    ctx.lineTo(ex + nx * ah * 0.7 - tx * ah * 0.4, ey + ny * ah * 0.7 - ty * ah * 0.4);
+    ctx.lineTo(ex - nx * ah * 0.7 - tx * ah * 0.4, ey - ny * ah * 0.7 - ty * ah * 0.4);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
@@ -999,7 +1060,7 @@ export class Game {
       ctx,
       this.input.isTouch
         ? "LEFT THUMB MOVE · RIGHT THUMB AIM + FIRE"
-        : "WASD MOVE · MOUSE AIM · CLICK/SPACE FIRE · P PAUSE · M MUTE · H SCORES",
+        : "WASD MOVE · MOUSE AIM · CLICK/SPACE FIRE · P PAUSE · R RESTART · M MUTE · H SCORES",
       cx,
       this.h - 30,
       fs(13),
