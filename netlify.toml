@@ -1,6 +1,6 @@
 [build]
   # Bun bundles index.html and its TypeScript modules into static assets.
-  command = "bun build ./index.html --outdir dist --minify"
+  command = "bun build ./index.html --outdir dist --minify --splitting"
   publish = "dist"
 
 [build.environment]

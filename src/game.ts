@@ -61,6 +61,11 @@ export class Game {
   enemies: Enemy[] = [];
   powerups: Powerup[] = [];
 
+  private sentinel: Enemy | null = null;
+  private sentinelHealth = 0;
+  private salvoTimer = 0;
+  private plasma: Bullet[] = [];
+
   score = 0;
   best = 0;
   mult = 1;
@@ -106,6 +111,12 @@ export class Game {
   }
 
   resize(w: number, h: number): void {
+    if (w === this.w && h === this.h) return;
+    // Preserve relative positions when the phone rotates or fullscreen changes.
+    for (const item of [this.player, ...this.enemies, ...this.bullets, ...this.plasma, ...this.powerups]) {
+      item.x *= w / Math.max(1, this.w);
+      item.y *= h / Math.max(1, this.h);
+    }
     this.w = w;
     this.h = h;
     this.grid.resize(w, h);
@@ -123,6 +134,11 @@ export class Game {
 
   start(): void {
     this.state = "playing";
+    this.slowmo = this.trauma = 0;
+    this.timeScale = 1;
+    this.particles = new Particles();
+    this.sentinel = null;
+    this.plasma.length = 0;
     this.score = 0;
     this.mult = 1;
     this.multTimer = 0;
@@ -147,13 +163,13 @@ export class Game {
   // ---------------------------------------------------------------- update
 
   update(dt: number): void {
-    this.time += dt;
+    if (!this.paused) this.time += dt;
     if (this.input.pressed("KeyM")) this.audio.toggleMute();
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
 
     switch (this.state) {
       case "menu":
-        this.updateMenu(dt);
+        this.updateMenu();
         break;
       case "playing":
         this.updatePlaying(dt);
@@ -188,20 +204,18 @@ export class Game {
     return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   }
 
-  private updateMenu(dt: number): void {
-    this.grid.update(dt);
-    this.particles.update(dt);
-    this.ambient(dt);
-    if (this.input.pressed("KeyH")) {
-      this.enterHighscores();
-      return;
-    }
-    if (this.input.clicked) {
-      if (this.pointIn(this.input.clickX, this.input.clickY, this.menuHsRect())) this.enterHighscores();
-      else this.start();
-    } else if (this.input.pressed("Space") || this.input.pressed("Enter")) {
-      this.start();
-    }
+  private updateMenu(): void {
+    if (this.input.pressed("KeyH")) this.enterHighscores();
+    else if (this.input.pressed("Space") || this.input.pressed("Enter")) this.start();
+  }
+
+  returnToMenu(): void {
+    this.audio.stopMusic();
+    this.paused = false;
+    this.state = "menu";
+    this.bullets = [];
+    this.enemies = [];
+    this.powerups = [];
   }
 
   private updateGameOver(dt: number): void {
@@ -230,7 +244,7 @@ export class Game {
     if (this.input.pressed("Escape")) this.state = "menu";
   }
 
-  private setPaused(p: boolean): void {
+  setPaused(p: boolean): void {
     if (this.paused === p) return;
     this.paused = p;
     if (p) this.audio.stopMusic();
@@ -328,6 +342,9 @@ export class Game {
 
     // enemies
     for (const e of this.enemies) updateEnemy(e, sdt, p.x, p.y, this.w, this.h, this.wave);
+
+    this.updateSentinel(sdt);
+    if (this.state !== "playing") return;
 
     // bullets vs enemies
     outer: for (let i = this.bullets.length - 1; i >= 0; i--) {
@@ -514,7 +531,7 @@ export class Game {
     }
   }
 
-  private enterHighscores(): void {
+  enterHighscores(): void {
     this.state = "highscores";
     this.hsT = 0;
     void this.refreshScores();
@@ -541,9 +558,49 @@ export class Game {
   private nextWave(): void {
     this.wave++;
     this.waveBudget = Math.min(72, 5 + this.wave * 4);
+    if (this.wave % 3 === 0) {
+      this.waveBudget = Math.min(12, this.wave + 1);
+      const boss = makeEnemy("sentinel", this.w / 2, Math.max(90, this.h * 0.2));
+      boss.hp += (this.wave - 3) * 3;
+      this.sentinel = boss;
+      this.sentinelHealth = boss.hp;
+      this.enemies.push(boss);
+      this.salvoTimer = 1.5;
+    }
     this.spawnTimer = 0.4;
     this.banner = 2;
     this.audio.wave();
+  }
+
+  private updateSentinel(dt: number): void {
+    const boss = this.sentinel;
+    if (!boss || boss.spawnT > 0) return;
+    this.salvoTimer -= dt;
+    if (this.salvoTimer <= 0) {
+      const enraged = boss.hp <= this.sentinelHealth / 2;
+      this.salvoTimer = enraged ? 1.65 : 2.3;
+      const count = enraged ? 12 : 8;
+      for (let i = 0; i < count; i++) {
+        const a = boss.angle + i * TAU / count;
+        this.plasma.push({
+          x: boss.x, y: boss.y, vx: Math.cos(a) * 175, vy: Math.sin(a) * 175, life: 6,
+        });
+      }
+      this.audio.salvo();
+      this.grid.shock(boss.x, boss.y, 220, 320);
+    }
+    for (let i = this.plasma.length - 1; i >= 0; i--) {
+      const shot = this.plasma[i]!;
+      shot.x += shot.vx * dt;
+      shot.y += shot.vy * dt;
+      shot.life -= dt;
+      if (shot.life <= 0 || shot.x < 0 || shot.x > this.w || shot.y < 0 || shot.y > this.h) {
+        this.plasma.splice(i, 1);
+      } else if (this.player.invuln <= 0 && dist2(shot.x, shot.y, this.player.x, this.player.y) < 15 ** 2) {
+        this.playerDeath();
+        return;
+      }
+    }
   }
 
   private spawnEnemy(): void {
@@ -586,6 +643,15 @@ export class Game {
     this.particles.burst(e.x, e.y, e.color, { count: 26, speed: 400, life: 0.9 });
     this.grid.shock(e.x, e.y, 150, 260);
     this.audio.kill();
+    if (e === this.sentinel) {
+      this.sentinel = null;
+      this.plasma.length = 0;
+      this.trauma = 0.8;
+      this.grid.shock(e.x, e.y, 500, 1200);
+      this.particles.burst(e.x, e.y, e.color, { count: 130, speed: 680, life: 1.5, size: 4 });
+      this.audio.fanfare();
+      this.powerups.push({ x: e.x, y: e.y, kind: "triple", t: 0, life: 9 });
+    }
     if (e.kind === "splitter") {
       for (let i = 0; i < 3; i++) {
         const m = makeEnemy("mini", e.x + rand(-14, 14), e.y + rand(-14, 14));
@@ -608,6 +674,7 @@ export class Game {
 
   private playerDeath(): void {
     const p = this.player;
+    this.plasma.length = 0;
     this.lives--;
     this.audio.playerHit();
     this.trauma = 1;
@@ -621,6 +688,7 @@ export class Game {
     for (let j = this.enemies.length - 1; j >= 0; j--) {
       const e = this.enemies[j]!;
       const d2 = dist2(p.x, p.y, e.x, e.y);
+      if (e === this.sentinel) continue;
       if (d2 < 320 * 320) {
         this.particles.burst(e.x, e.y, e.color, { count: 12, speed: 300, life: 0.6 });
         this.enemies.splice(j, 1);
@@ -654,7 +722,7 @@ export class Game {
       p.reset(this.w / 2, this.h / 2);
       for (let j = this.enemies.length - 1; j >= 0; j--) {
         const e = this.enemies[j]!;
-        if (dist2(e.x, e.y, p.x, p.y) < 240 * 240) {
+        if (e !== this.sentinel && dist2(e.x, e.y, p.x, p.y) < 240 * 240) {
           this.particles.burst(e.x, e.y, e.color, { count: 8, speed: 220, life: 0.5 });
           this.enemies.splice(j, 1);
         }
@@ -664,7 +732,7 @@ export class Game {
 
   // ---------------------------------------------------------------- render
 
-  render(ctx: CanvasRenderingContext2D): void {
+  renderFlat(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = PALETTE.bg;
     ctx.fillRect(0, 0, this.w, this.h);
 
@@ -679,13 +747,13 @@ export class Game {
     this.renderBullets(ctx);
     if (this.state === "playing") this.player.render(ctx);
     ctx.restore();
+  }
 
+  renderOverlay(ctx: CanvasRenderingContext2D): void {
     this.renderVignette(ctx);
+    if (this.state === "playing" && this.sentinel) this.renderSentinel(ctx, this.sentinel);
 
     switch (this.state) {
-      case "menu":
-        this.renderMenu(ctx);
-        break;
       case "playing":
         this.renderHud(ctx);
         this.renderSticks(ctx);
@@ -836,6 +904,32 @@ export class Game {
     ctx.restore();
   }
 
+  private renderSentinel(ctx: CanvasRenderingContext2D, boss: Enemy): void {
+    const width = Math.min(260, this.w * 0.5);
+    const y = this.h - 22;
+    this.text(ctx, "SENTINEL", this.w / 2, y - 14, 12, boss.color, "center", 6);
+    ctx.save();
+    ctx.fillStyle = "#381626";
+    ctx.fillRect((this.w - width) / 2, y, width, 5);
+    ctx.fillStyle = boss.color;
+    ctx.fillRect((this.w - width) / 2, y, width * boss.hp / this.sentinelHealth, 5);
+    if (this.salvoTimer < 0.65) {
+      ctx.strokeStyle = boss.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(boss.x, boss.y, boss.r + 10 + this.salvoTimer * 55, 0, TAU);
+      ctx.stroke();
+    }
+    const sprite = glowSprite(boss.color);
+    for (const shot of this.plasma) {
+      ctx.drawImage(sprite, shot.x - 18, shot.y - 18, 36, 36);
+      ctx.beginPath();
+      ctx.arc(shot.x, shot.y, 4, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private renderHud(ctx: CanvasRenderingContext2D): void {
     const s2 = 0.7 + 0.3 * this.us();
     const pad = 24 * s2;
@@ -885,7 +979,7 @@ export class Game {
         ctx,
         `TRIPLE ${this.player.overdrive.toFixed(1)}`,
         this.w / 2,
-        this.h - 30,
+        this.h - (this.sentinel ? 62 : 30),
         14 * s2,
         PALETTE.bulletGlow,
         "center",
@@ -904,32 +998,6 @@ export class Game {
     this.renderPauseButton(ctx);
     this.renderRestartButton(ctx);
 
-    if (this.paused) {
-      ctx.fillStyle = "rgba(5,6,15,0.6)";
-      ctx.fillRect(0, 0, this.w, this.h);
-      this.text(ctx, "PAUSED", this.w / 2, this.h / 2, 44 * s2, PALETTE.text, "center", 20, 900);
-      this.text(
-        ctx,
-        this.input.isTouch ? "TAP TO RESUME" : "P OR CLICK TO RESUME",
-        this.w / 2,
-        this.h / 2 + 44,
-        14 * s2,
-        PALETTE.dim,
-        "center",
-      );
-      this.text(
-        ctx,
-        this.input.isTouch ? "↻ TO RESTART" : "R TO RESTART",
-        this.w / 2,
-        this.h / 2 + 70,
-        14 * s2,
-        PALETTE.dim,
-        "center",
-      );
-      // the pause overlay covers the HUD, so redraw the buttons on top
-      this.renderPauseButton(ctx);
-      this.renderRestartButton(ctx);
-    }
   }
 
   private pauseRect(): Rect {
@@ -994,13 +1062,6 @@ export class Game {
     ctx.restore();
   }
 
-  private menuHsRect(): Rect {
-    const s = this.us();
-    const w = 230 * s;
-    const h = 42 * s;
-    return { x: this.w / 2 - w / 2, y: this.h / 2 + 215 * s - h / 2, w, h };
-  }
-
   private gameOverHsRect(): Rect {
     const s = this.us();
     const w = 230 * s;
@@ -1016,57 +1077,6 @@ export class Game {
     ctx.strokeRect(r.x, r.y, r.w, r.h);
     ctx.restore();
     this.text(ctx, label, r.x + r.w / 2, r.y + r.h / 2 + 1, size, PALETTE.text, "center", 6);
-  }
-
-  private renderMenu(ctx: CanvasRenderingContext2D): void {
-    const s = this.us();
-    const fs = (n: number): number => Math.max(10, n * s);
-    const cx = this.w / 2;
-    const cy = this.h / 2;
-    const pulse = 18 + Math.sin(this.time * 2.4) * 8;
-    this.text(ctx, "NEON", cx, cy - 110 * s, 84 * s, PALETTE.player, "center", pulse, 900);
-    this.text(ctx, "SWARM", cx, cy - 30 * s, 84 * s, PALETTE.chaser, "center", pulse, 900);
-    this.text(ctx, "SURVIVE THE GEOMETRY", cx, cy + 30 * s, fs(14), PALETTE.dim, "center");
-    if (Math.sin(this.time * 4) > -0.3) {
-      this.text(
-        ctx,
-        this.input.isTouch ? "TAP TO START" : "CLICK TO START",
-        cx,
-        cy + 92 * s,
-        22 * s,
-        PALETTE.text,
-        "center",
-        12,
-      );
-    }
-    const champ = this.scores[0];
-    if (champ) {
-      this.text(
-        ctx,
-        `★ CHAMPION  ${champ.name}  ${champ.score} ★`,
-        cx,
-        cy + 140 * s,
-        fs(15),
-        PALETTE.bulletGlow,
-        "center",
-        10,
-      );
-    }
-    if (this.best > 0) {
-      this.text(ctx, `YOUR BEST ${this.best}`, cx, cy + 172 * s, fs(12), PALETTE.dim, "center");
-    }
-    this.drawButton(ctx, this.menuHsRect(), "HIGH SCORES", fs(15));
-    this.text(
-      ctx,
-      this.input.isTouch
-        ? "LEFT THUMB MOVE · RIGHT THUMB AIM + FIRE"
-        : "WASD MOVE · MOUSE AIM · CLICK/SPACE FIRE · P PAUSE · R RESTART · M MUTE · H SCORES",
-      cx,
-      this.h - 30,
-      fs(13),
-      PALETTE.dim,
-      "center",
-    );
   }
 
   private renderGameOver(ctx: CanvasRenderingContext2D): void {

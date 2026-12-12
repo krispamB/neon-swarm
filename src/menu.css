@@ -1,0 +1,184 @@
+@import "@fontsource/orbitron/latin-900.css";
+@import "@fontsource/orbitron/latin-700.css";
+@import "@fontsource/barlow-condensed/latin-700.css";
+@import "@fontsource/space-mono/latin-700.css";
+
+:root {
+  --orange: #ff6126;
+  --edge: clamp(22px, 4vw, 84px);
+  --line: #becde765;
+  color: #f7f9ff;
+  background: #050916;
+  font: 700 14px "Space Mono", monospace;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  touch-action: none;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, canvas, main, .art, .shade, #pause, #sparks {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+canvas { cursor: crosshair }
+.art {
+  inset: -1.5%;
+  background: #060c18 url("./flight.webp") 50% 50% / cover no-repeat;
+  transform: translate(var(--x,0),var(--y,0));
+  transition: transform 1s ease-out;
+}
+.shade {
+  background: linear-gradient(0deg,#010611d9,transparent 23%),linear-gradient(90deg,#03061080,transparent 62%);
+}
+#sparks i {
+  position: absolute;
+  width: 3px;
+  height: 2px;
+  border-radius: 50%;
+  background: #ffcf74;
+  box-shadow: 0 0 5px 1px #ff5b17;
+  animation: drift 7s linear infinite;
+}
+@keyframes drift {
+  0%,100% { opacity: 0 }
+  35% { opacity: .86 }
+  100% { transform: translate(18vw,-12vh) }
+}
+header, footer {
+  position: absolute;
+  left: max(var(--edge),env(safe-area-inset-left));
+  right: max(var(--edge),env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header { top: max(5vh,env(safe-area-inset-top)) }
+button, .modes, .tools, .actions, .guide, .guide span, .best {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+button {
+  background: #061225b3;
+  color: inherit;
+  cursor: pointer;
+  height: 46px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  gap: .6em;
+  text-transform: uppercase;
+  font: inherit;
+  transition: background .16s, border-color .16s, transform .16s;
+}
+button:focus-visible { outline: 2px solid white; outline-offset: 4px }
+button:hover { background: #243550dc; border-color: #fff }
+button:active { transform: scale(.97) }
+svg { width: 1.15em; height: 1.15em; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linejoin: round }
+.tools { gap: 12px }
+.tools button { width: 46px; font-size: 17px }
+#sound:not(.muted) .cross, #sound.muted .waves { display: none }
+.modes { border-radius: 6px; border: 1px solid var(--line); padding: 4px; background: #060e1db8 }
+.modes button { width: 76px; height: 36px; font: 700 14px Orbitron; border: none; color: #bcc9db; border-radius: 3px }
+.modes button[aria-pressed=true] { color: #11131b; background: var(--orange) }
+.launch {
+  position: absolute;
+  left: 7.2vw;
+  top: 49%;
+  transform: translateY(-50%);
+  width: min(42vw, 80vh, 850px);
+  container-type: inline-size;
+}
+h1, h2 {
+  font: 900 23.2cqw/.91 Orbitron, sans-serif;
+  text-transform: uppercase;
+  margin: 0;
+  letter-spacing: -.065em;
+  transform: skew(-12deg);
+  width: fit-content;
+  filter: drop-shadow(0 5px 14px #03071485);
+}
+h1 span {
+  color: var(--orange);
+  background: linear-gradient(#ff8a3a 5%, #ff501a 85%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.actions { margin-top: 10cqw; gap: 2.8cqw; justify-content: flex-start }
+.actions button, #pause button {
+  font: 700 clamp(16px, 3.8cqw, 28px) "Barlow Condensed", sans-serif;
+  letter-spacing: .065em;
+  height: clamp(48px, 11cqw, 78px);
+  width: 43%;
+  border-radius: 3px;
+  transform: skew(-8deg);
+}
+.actions button:hover { transform: skew(-8deg) translateY(-3px) }
+.primary, .primary:hover {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #10121a;
+  box-shadow: 0 4px 28px #ff531827;
+}
+.primary:hover { background: #ff8846 }
+.primary svg { fill: currentColor; width: .9em }
+.actions svg { width: .98em }
+footer {
+  bottom: max(5vh,env(safe-area-inset-bottom));
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  font-size: clamp(11px, .93vw, 16px);
+  color: #c2cbdd;
+}
+.guide { gap: 2.4vw }
+.guide span, .best { gap: .85em }
+.guide svg, .best svg { font-size: 1.4em }
+kbd { padding: .25em .52em; font: inherit; border: 1px solid var(--line); border-radius: 4px; color: white }
+.best svg { color: var(--orange) }
+output { font: 700 1.25em Orbitron; color: white; letter-spacing: .1em }
+.mobile { display: none }
+#pause { display: grid; justify-items: center; align-content: center; gap: 14px; background: #020714c9; backdrop-filter: blur(5px) }
+#pause button { width: 230px; height: 52px; font-size: 20px }
+h2 { font-size: clamp(40px,7vh,96px); margin-bottom: 3vh }
+#notice { pointer-events: none; position: fixed; bottom: 14vh; left: 50%; transform: translateX(-50%); background: #090f1e; padding: 1em; text-align: center }
+@media (pointer:coarse) {
+  .desktop { display: none }
+  .mobile { display: flex }
+}
+@media (max-aspect-ratio: 1/1) {
+  .art { background-position: 74% top; background-size: auto 63% }
+  .shade { background: linear-gradient(transparent 32%,#030919cd 56%, #030919 72%) }
+  .launch { width: min(80vw, 54vh); left: 50%; top: 64%; transform: translate(-50%,-50%) }
+  .actions { justify-content: space-between; margin-top: 8cqw }
+  .actions button { width: 48% }
+  footer { flex-direction: column-reverse; gap: 2vh; bottom: max(3vh,env(safe-area-inset-bottom)) }
+  .guide { font-size: clamp(9px,2.5vw,13px); gap: 4vw }
+  header { top: max(3vh,env(safe-area-inset-top)) }
+}
+@media (max-width: 900px), (max-height: 550px) {
+  .tools button { width: 40px; height: 40px }
+  .modes button { height: 30px; width: 58px; font-size: 12px }
+  .tools { gap: 7px }
+}
+@media (orientation: landscape) and (max-width: 980px) {
+  .launch { width: min(50vw, 90vh); left: 5vw }
+  .actions button { font-size: 14px; height: 42px; width: 47% }
+  footer { font-size: 10px }
+}
+@media (max-height: 480px) {
+  header { top: 12px }
+  #pause { gap: 8px }
+  #pause button { height: 40px }
+  footer { bottom: 12px }
+  .launch { top: 51% }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sparks { display: none }
+  .art { transform: none }
+}
+@media (orientation: landscape) {
+  .art { left: 5%; background-position: 42% center; mask-image: linear-gradient(90deg,transparent,#000 16%) }
+}

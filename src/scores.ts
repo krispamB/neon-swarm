@@ -13,8 +13,13 @@ export interface SubmitResult {
   scores: ScoreEntry[];
 }
 
+const OFFLINE_SCORES = "neon-swarm-offline-scores";
+
 export async function fetchScores(): Promise<ScoreEntry[]> {
   try {
+    if (document.documentElement.hasAttribute("data-offline")) {
+      return JSON.parse(localStorage.getItem(OFFLINE_SCORES) ?? "[]") as ScoreEntry[];
+    }
     const res = await fetch("/api/scores");
     if (!res.ok) return [];
     const data = (await res.json()) as { scores?: ScoreEntry[] };
@@ -26,6 +31,16 @@ export async function fetchScores(): Promise<ScoreEntry[]> {
 
 export async function submitScore(name: string, score: number, wave: number): Promise<SubmitResult> {
   try {
+    if (document.documentElement.hasAttribute("data-offline")) {
+      const scores = await fetchScores();
+      const id = Date.now();
+      const entry = { id, name, score, wave };
+      scores.push(entry);
+      scores.sort((a, b) => b.score - a.score);
+      const top = scores.slice(0, TOP_N);
+      localStorage.setItem(OFFLINE_SCORES, JSON.stringify(top));
+      return { id, rank: top.includes(entry) ? top.indexOf(entry) + 1 : null, scores: top };
+    }
     const res = await fetch("/api/scores", {
       method: "POST",
       headers: { "content-type": "application/json" },
