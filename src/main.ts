@@ -1,4 +1,6 @@
+import { ready } from "./account";
 import { Game } from "./game";
+import type { Campaign } from "./campaign";
 import type { View } from "./view";
 
 const element = (id: string) => document.getElementById(id)!;
@@ -16,6 +18,8 @@ const depth = element("depth");
 const sound = element("sound");
 const fullscreen = element("fullscreen");
 let view: View | undefined;
+let campaign: Campaign | undefined;
+let loading = false;
 let dpr = 1;
 let useDepth = false;
 let noticeTimer: number;
@@ -37,7 +41,8 @@ function resize(): void {
   canvas.style.width = innerWidth + "px";
   canvas.style.height = innerHeight + "px";
   game.resize(innerWidth, innerHeight);
-  if (useDepth) view?.resize(innerWidth, innerHeight);
+  if (campaign) campaign.resize();
+  else if (useDepth) view?.resize(innerWidth, innerHeight);
 }
 window.addEventListener("resize", resize);
 window.visualViewport?.addEventListener("resize", resize);
@@ -51,6 +56,7 @@ function fallback(showNotice = true): void {
 }
 space.addEventListener("webglcontextlost", (event) => {
   event.preventDefault();
+  campaign?.exit();
   game.autoPause();
   fallback();
 });
@@ -76,8 +82,8 @@ async function selectMode(enabled: boolean, remember = true): Promise<void> {
   if (remember) localStorage.setItem("neon-view", enabled ? "3d" : "2d");
 }
 const saved = localStorage.getItem("neon-view");
-const desktop = matchMedia("(pointer: fine) and (min-width: 800px)").matches;
-void selectMode(saved ? saved === "3d" : desktop, false);
+const desktop = !matchMedia("(pointer: coarse)").matches;
+void selectMode(desktop || saved === "3d", false);
 
 function bind(button: HTMLElement, action: () => void): void {
   button.onclick = () => {
@@ -85,6 +91,35 @@ function bind(button: HTMLElement, action: () => void): void {
     action();
   };
 }
+async function campaignStart() {
+  if (loading || campaign) return;
+  loading = true;
+  const button = element("story") as HTMLButtonElement;
+  button.disabled = true;
+  const label = button.innerHTML;
+  button.textContent = "Connecting…";
+  try {
+    const [{ Campaign }, { View }] = await Promise.all([import("./campaign"),import("./view"),ready]);
+    view ??= new View(space);
+    if (game.state !== "menu") return;
+    campaign = new Campaign(view, game.audio.muted, muted => {
+      if (muted !== game.audio.muted) game.audio.toggleMute();
+      campaign = undefined;
+      previousState = "";
+      resize();
+    });
+    menu.hidden = header.hidden = canvas.hidden = true;
+    space.hidden = false;
+  } catch (err) {
+    console.error(err);
+    notify("Campaign requires WebGL 2. Try enabling hardware acceleration.");
+  } finally {
+    button.innerHTML = label;
+    button.disabled = false;
+    loading = false;
+  }
+}
+bind(element("story"), () => void campaignStart());
 bind(flat, () => void selectMode(false));
 bind(depth, () => void selectMode(true));
 bind(element("start"), () => game.start());
@@ -105,7 +140,7 @@ async function toggleFullscreen(): Promise<void> {
 fullscreen.hidden = !document.fullscreenEnabled;
 bind(fullscreen, toggleFullscreen);
 window.addEventListener("keydown", (e) => {
-  if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey &&
+  if (!document.querySelector("dialog[open]") && e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey &&
       game.state !== "entry" && document.fullscreenEnabled) void toggleFullscreen();
 });
 const unlock = () => game.audio.unlock();
@@ -134,6 +169,21 @@ let previousState = "";
 function frame(now: number): void {
   const elapsed = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if ((element("account") as HTMLDialogElement).open) {
+    game.input.endFrame();
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (campaign) {
+    campaign.frame(elapsed);
+    game.input.endFrame();
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (desktop && game.state === "menu" && (game.input.pressed("Enter") || game.input.pressed("Space"))) {
+    void campaignStart();
+    game.input.endFrame();
+  }
   // Keep fast projectiles from skipping targets on slow displays.
   const steps = game.state === "playing" && !game.paused ? Math.max(1, Math.ceil(elapsed * 60 - 0.01)) : 1;
   for (let step = 0; step < steps; step++) {

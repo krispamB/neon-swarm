@@ -70,10 +70,29 @@ online leaderboard returns a 503.
 - `server.ts` — Bun HTTP server + leaderboard API
 - `src/` — game modules (`game`, `player`, `entities`, `grid`, `particles`, `input`, `audio`, `scores`, `util`, `main`)
 
-## Controls
+## Dead Air campaign
+
+Choose Campaign to start a five-mission 3D rescue story. Each sector has an optional recording. Each completed objective creates a checkpoint. You can replay unlocked sectors from the briefing screen. The campaign requires WebGL 2.
+
+- Steer with the mouse or arrow keys. If the browser declines mouse capture, drag to steer.
+- Use WASD to fly and strafe, E/Q to rise and dive, and Shift to boost. Hold R to point toward the next waypoint and use W for thrust.
+- Hold left click or Space to fire. Close to 78 metres to break through shields. Press X to repel nearby creatures and clear hostile projectiles.
+- Press Tab to pause and open the tactical map. Drag to rotate it. White diamonds mark detours around obstacles and gold marks a hidden signal.
+- Press P to pause, M to mute, or F to toggle fullscreen. Touch players can use the two sticks and on-screen buttons.
+
+## Arcade controls
 
 Move with WASD or the arrow keys, aim with the mouse, and hold left click or Space to fire. On touchscreens, drag on the left to move and on the right to aim and fire. Use P or Escape to pause, R to restart, M to mute, and F for fullscreen where available.
 
-The title screen and pause menu let you switch between 2D Canvas and 3D WebGL without resetting the run. A wide screen with a fine pointer defaults to 3D. Phones default to 2D. The browser remembers your selection. The production build loads Three.js on demand.
+On mobile, the title screen and pause menu let you switch Arcade between 2D Canvas and 3D WebGL without resetting the run. Phones default to 2D and desktops to 3D. The browser remembers your selection. The production build loads Three.js on demand.
 
 Every third wave brings a Sentinel. Watch for the contracting orange ring before its radial attack. Defeat it to collect a triple-shot pickup.
+
+
+## Pilot accounts and saves
+
+Choose **Sign in** and **Create account** on the title screen to sync campaign progress. Choose **Include this device’s guest progress** to merge an existing guest save. Pilot names are case-insensitive. Keep your password safe as there is no password recovery flow.
+
+Choose **Continue** in a mission briefing to fly from the last completed objective with a fresh hull. Checkpoints preserve objective progress, mission unlocks and echoes. Combat restarts on resume. Replay and concurrent saves keep the furthest checkpoint in each mission.
+
+Guest progress stays in the current browser. The downloadable offline edition supports guest saves. The hosted game uses the same database configuration as the leaderboard. Bun uses `scores.local.db` locally. Netlify requires `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` with table creation and write access for `/api/account`. Serve the game over HTTPS in production. Sessions expire after 30 days.

@@ -182,3 +182,79 @@ h2 { font-size: clamp(40px,7vh,96px); margin-bottom: 3vh }
 @media (orientation: landscape) {
   .art { left: 5%; background-position: 42% center; mask-image: linear-gradient(90deg,transparent,#000 16%) }
 }
+
+.series { display: flex; align-items: center; gap: 12px; font: 900 16px Orbitron; letter-spacing: .19em }
+.series::before { content: ""; width: 28px; height: 19px; transform: skew(-18deg); background: repeating-linear-gradient(90deg, var(--orange) 0 6px, transparent 6px 10px) }
+.modes { display: none }
+.actions #start { width: 31% }
+.actions #scores { width: 11cqw; min-width: 44px }
+.actions #scores svg { width: 1.2em }
+@media (pointer:coarse) {
+  .series { display:none }
+  .modes { display:flex }
+  .actions #start { order: -1; background: var(--orange); color: #080e17; border-color: var(--orange) }
+  .actions #story { background:#061225da; border-color:var(--line); color:white }
+}
+#campaign { position:fixed; inset:0; z-index:4 }
+#campaign canvas { width:100%; height:100%; cursor:crosshair }
+.brief {
+  position:absolute; inset:0; overflow:auto; touch-action:pan-y;
+  background:linear-gradient(90deg,#020710fa 0%,#030915f0 27%,#03091399 53%,transparent 90%);
+  display:flex; align-items:safe center;
+}
+.brief article { width:min(580px,94vw); padding:38px 24px; margin-left:clamp(0px,5vw,90px) }
+.brief small { color:var(--orange); text-transform:uppercase; font:700 13px "Space Mono"; letter-spacing:.13em }
+.brief h3 { font:900 clamp(32px,4vw,62px)/1 Orbitron; text-transform:uppercase; letter-spacing:-.05em; margin:16px 0 20px; transform:skew(-8deg) }
+.brief p { font: 500 clamp(16px,1.3vw,20px)/1.5 system-ui,sans-serif; color:#e6eefb; text-wrap:pretty }
+.brief strong, .brief aside { display:block; font:700 14px/1.55 "Space Mono"; color:#85fff3; margin:16px 0 }
+.brief aside { font-size:12px; color:#b6c0d1 }
+.brief nav { display:flex; gap:8px }
+.brief nav button { width:50px; height:38px; color:#a0b0c4 }
+.brief nav button[aria-current=true] { border-color:var(--orange); color:var(--orange) }
+.brief nav button:disabled { opacity:.45; cursor:default }
+.brief article > button { display:inline-flex; padding:0 16px; margin:6px 9px 4px 0; font:700 18px "Barlow Condensed"; letter-spacing:.065em; transform:skew(-6deg) }
+.deck button { position:absolute; right:max(18px,3vw); top:24px; padding:0 16px; border-radius:4px }
+.deck button+button { top:auto; bottom:24px; color:#83ffff; border-color:#83ffff77 }
+.haunt { position:absolute; inset:0; background:black url("./echo.webp") center / cover; pointer-events:none; animation:haunt .52s ease-out both }
+@keyframes haunt { from {transform:scale(1.4) translateX(2%)} 50% {transform:scale(1.08) translateX(-1%)} to {transform:scale(1.25)} }
+@media(max-width:700px) {
+  .brief { background:#020714d9 }
+  .brief article { margin:0 auto; padding:24px 12px }
+  .brief article > button { font-size:16px; padding:0 12px }
+  .brief small { font-size:11px }
+  .deck button+button { bottom:12px }
+}
+.haunt.interference {
+  background: repeating-linear-gradient(#ff55262b 0 2px,#0d000751 2px 5px);
+  box-shadow: inset 0 0 100px #fb3019;
+}
+.haunt.interference::after {
+  content: "TURN AROUND";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffe1dd;
+  text-shadow: -6px 2px #ff2400, 6px -1px #154eff;
+  font: 900 8vw Orbitron;
+}
+.map-toggle { position:absolute; right:calc(max(18px,3vw) + 62px); top:24px; padding:0 14px }
+#campaign canvas:not([hidden]) + .map-toggle { right:max(18px,3vw) }
+@media (pointer:fine) {
+  .art { background-image:url("./dead-air.webp") }
+  .shade { background:linear-gradient(0deg,#010611e8,transparent 23%),linear-gradient(90deg,#030610a6, #03061073 36%, transparent 62%) }
+}
+#pilot { width:auto; min-width:0; max-width:28vw; overflow:hidden; font-size:13px; padding:0 14px; white-space:nowrap }
+#account { background:#080f20; color:white; border:1px solid var(--line); padding:28px; width:min(405px,94vw); border-radius:8px; touch-action:pan-y }
+#account::backdrop { background:#010510cc; backdrop-filter:blur(6px) }
+#account small {color:var(--orange);letter-spacing:.15em}
+#account h3 {font:900 24px Orbitron;overflow-wrap:anywhere;margin:14px 0}
+#account .close {position:absolute;right:12px;top:12px;width:32px;height:32px;font-size:20px}
+#account form {display:grid;gap:14px;font-size:13px}
+#account p {font:16px/1.4 system-ui;color:#cfdaef;margin:0}
+#account input:not([type=checkbox]) {display:block;width:100%;margin-top:5px;padding:12px;background:#040a15;color:white;border:1px solid var(--line);font-size:16px;user-select:text}
+#account input[type=checkbox] {accent-color:var(--orange)}
+#account output {font:14px/1.5 system-ui;letter-spacing:normal;color:#ffb593}
+#account output:empty, #account.signed label {display:none}
+#save-state {position:fixed;bottom:18%;left:50%;transform:translateX(-50%);background:#051020ee;color:#8cf9e5;z-index:8;padding:10px 16px;text-align:center;pointer-events:none}
+@media(max-width:450px){#pilot {font-size:11px;padding:0 6px;max-width:21vw}.tools {gap:4px}header{left:10px;right:10px}}

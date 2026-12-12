@@ -1,3 +1,4 @@
+import { accountHandler } from "./accounts";
 import index from "./index.html";
 import { createClient } from "@libsql/client";
 import { Database } from "bun:sqlite";
@@ -78,6 +79,7 @@ const store = tursoUrl ? tursoStore(tursoUrl, process.env.TURSO_AUTH_TOKEN) : lo
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 3210),
   routes: {
+    "/api/account": accountHandler(createClient({url:tursoUrl || "file:scores.local.db",authToken:process.env.TURSO_AUTH_TOKEN})),
     "/": index,
     "/api/scores": {
       async GET() {
