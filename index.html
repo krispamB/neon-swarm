@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#050916">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23050916'/%3E%3Cpath d='M16 2L30 28 16 22 2 28Z' fill='%23ff6126'/%3E%3C/svg%3E">
-    <title>Neon Swarm</title>
+    <title>Neon Swarm • Dead Air</title>
     <link rel="stylesheet" href="./src/menu.css">
   </head>
   <body>
@@ -21,17 +21,18 @@
       <section class="launch">
         <h1>Neon<br><span>Swarm</span></h1>
         <div class="actions">
-          <button id="start" class="primary">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 2 22 12 4 22Z"/></svg>Start game
+          <button id="story" class="primary">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 2 22 12 4 22Z"/></svg>Campaign
           </button>
-          <button id="scores">
-            <svg viewBox="0 0 24 24"><path d="M3 21V11H9V21ZM9 21V4H15V21ZM15 21V14H21V21Z"/></svg>Leaderboard
+          <button id="start">Arcade</button>
+          <button id="scores" aria-label="Arcade leaderboard" title="Arcade leaderboard">
+            <svg viewBox="0 0 24 24"><path d="M3 21V11H9V21ZM9 21V4H15V21ZM15 21V14H21V21Z"/></svg>
           </button>
         </div>
       </section>
       <footer>
         <div class="guide desktop">
-          <span><kbd>W A S D</kbd> Move</span>
+          <span><kbd>W A S D</kbd> Fly</span>
           <span><svg viewBox="0 0 24 24"><rect x="5" y="1" width="14" height="22" rx="7"/><path d="M12 1V10H5M19 10H12"/></svg> Aim &amp; fire</span>
           <span><kbd>P</kbd> Pause</span>
         </div>
@@ -49,11 +50,13 @@
       <button id="exit">Main menu</button>
     </div>
     <header>
+      <div class="series">DEAD AIR</div>
       <div class="modes" role="group" aria-label="Graphics mode">
         <button id="flat" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 5H21V19H3Z"/></svg>2D</button>
         <button id="depth" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 1 22 6.5V17.5L12 23 2 17.5V6.5ZM2 6.5 12 12 22 6.5M12 12V23"/></svg>3D</button>
       </div>
       <div class="tools">
+        <button id="pilot" hidden>Sign in</button>
         <button id="sound" aria-label="Mute sound" title="Mute sound (M)">
           <svg viewBox="0 0 24 24"><path d="M2 9H6L12 4V20L6 15H2Z"/><path class="waves" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/><path class="cross" d="M16 9 22 15M22 9 16 15"/></svg>
         </button>
@@ -62,6 +65,21 @@
         </button>
       </div>
     </header>
+    <dialog id="account" aria-labelledby="account-title">
+      <button class="close" aria-label="Close">×</button>
+      <small>DEAD AIR / PILOT</small>
+      <h3 id="account-title">Sign in</h3>
+      <form>
+        <p>Sync missions, checkpoints and echoes across devices.</p>
+        <label>Pilot name<input name="pilot" autocomplete="username" required minlength="3" maxlength="20" pattern="[a-zA-Z0-9_\-]{3,20}" placeholder="3–20 letters, digits, _ or -"></label>
+        <label>Password<input name="password" type="password" required minlength="10" maxlength="128" placeholder="At least 10 characters"></label>
+        <label><input type="checkbox" name="transfer"> Include this device’s guest progress</label>
+        <output aria-live="polite"></output>
+        <button class="primary" type="submit">Sign in</button>
+        <button type="button" id="toggle-auth">Create account</button>
+      </form>
+    </dialog>
+    <div id="save-state" role="status" hidden></div>
     <div id="notice" role="status" hidden></div>
     <script type="module" src="./src/main.ts"></script>
   </body>
