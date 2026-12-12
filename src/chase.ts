@@ -1,3 +1,5 @@
+import { widow, crawl } from "./silk";
+import { ecology } from "./ecology";
 import * as T from "three";
 import type { Sortie, Body } from "./sortie";
 import type { FlightInput } from "./flight-input";
@@ -29,8 +31,10 @@ export class Chase {
   readonly scene = new T.Scene();
   readonly camera = new T.PerspectiveCamera(70, 1, 0.12, 2400);
   readonly ship = createShip();
+  private readonly cargo: T.Group[] = [];
   private readonly objects = new Map<Body, T.Object3D>();
   private readonly updateWorld;
+  private readonly updateEcology;
   private readonly laser = new T.Mesh(
     new T.BoxGeometry(1, 1, 1),
     new T.MeshBasicMaterial({ color: 0xbbffff }),
@@ -45,6 +49,7 @@ export class Chase {
       depthWrite: false,
     }),
   );
+  private readonly beamLight = new T.SpotLight(0xb9daff, 1750, 92, 0.5, 0.87);
   private readonly lamp = new T.PointLight(0x9beaff, 100, 35);
   private readonly bolt = new T.Mesh(
     new T.IcosahedronGeometry(1, 1),
@@ -58,8 +63,28 @@ export class Chase {
 
   constructor(readonly flight: Sortie) {
     this.updateWorld = buildWorld(this.scene, flight.level, flight.blocks);
+    this.updateEcology = ecology(this.scene, flight);
     this.ship.scale.setScalar(2.2);
-    this.scene.add(this.ship, this.laser, this.pulse, this.lamp, this.flash);
+    if (flight.level === 2) {
+      // Cargo locks into a different hardpoint for each ward, even on resume.
+      for (const side of [-1, 0, 1]) {
+        const pod = relic("pod");
+        pod.position.set(-0.45, side * 0.78, 0.25);
+        pod.scale.setScalar(0.42);
+        pod.rotation.z = Math.PI / 2;
+        this.cargo.push(pod);
+        this.ship.add(pod);
+      }
+    }
+    this.scene.add(
+      this.ship,
+      this.laser,
+      this.pulse,
+      this.lamp,
+      this.flash,
+      this.beamLight,
+      this.beamLight.target,
+    );
   }
 
   private burst(body: Body) {
@@ -85,6 +110,7 @@ export class Chase {
   render(renderer: T.WebGLRenderer, input: FlightInput, time: number) {
     const f = this.flight;
     this.updateWorld(time);
+    this.updateEcology(time);
     const aspect = innerWidth / innerHeight;
     const cam = this.camera;
     cam.aspect = aspect;
@@ -96,9 +122,12 @@ export class Chase {
     cam.position.copy(f.origin).addScaledVector(this.offset, length);
     cam.up.copy(this.up);
     cam.lookAt(this.offset.copy(f.origin).addScaledVector(f.forward, 62));
-    if (f.scare > 0) cam.rotateZ(Math.sin(time * 91) * 0.09);
+
     cam.updateMatrixWorld();
 
+    this.cargo.forEach((pod, i) => {
+      pod.visible = f.order.includes(i);
+    });
     this.ship.position.copy(f.origin);
     this.ship.visible = length > 4;
     this.ship.quaternion.setFromRotationMatrix(
@@ -107,6 +136,9 @@ export class Chase {
     this.ship.rotateX(-input.strafe * 0.46 + Math.sin(time * 2.4) * 0.04);
     this.lamp.position.copy(f.origin).addScaledVector(this.up, 4);
     this.lamp.intensity = f.firing > 0 ? 290 : 85;
+    this.beamLight.position.copy(f.origin).addScaledVector(f.forward, 3);
+    this.beamLight.target.position.copy(f.origin).addScaledVector(f.forward, 60);
+    this.beamLight.intensity = input.quiet ? 130 : 1750;
     this.flash.intensity *= 0.8;
     this.laser.visible = f.firing > 0;
     if (this.laser.visible) {
@@ -131,7 +163,7 @@ export class Chase {
     for (const body of f.bodies) {
       let mesh = this.objects.get(body);
       if (!mesh) {
-        mesh = body.kind === "bolt" ? this.bolt.clone() : relic(body.kind);
+        mesh = body.kind === "bolt" ? this.bolt.clone() : body.brood ? widow() : relic(body.kind);
         this.objects.set(body, mesh);
         this.scene.add(mesh);
       }
@@ -139,7 +171,10 @@ export class Chase {
       mesh.position.copy(body.pos);
       if (body.kind === "queen" || body.kind === "wraith" || body.kind === "gate") mesh.lookAt(f.origin);
       else mesh.rotation.y = time * 0.47;
-      if (mesh instanceof T.Group) animateRelic(mesh, time);
+      if (mesh instanceof T.Group) {
+        if (body.brood) crawl(mesh, time);
+        else animateRelic(mesh, time);
+      }
     }
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const { mesh, start } = this.bursts[i]!;

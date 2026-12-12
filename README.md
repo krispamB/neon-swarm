@@ -72,13 +72,17 @@ online leaderboard returns a 503.
 
 ## Dead Air campaign
 
-Choose Campaign to start a five-mission 3D rescue story. Each sector has an optional recording. Each completed objective creates a checkpoint. You can replay unlocked sectors from the briefing screen. The campaign requires WebGL 2.
+Choose Campaign to start a five-mission 3D rescue story. Each sector has three sites, two civilian shuttles and a hidden recording. Investigate sites in any order. In the last sector, destroy both cords to expose the operator. You can replay unlocked sectors from the briefing screen. The campaign requires WebGL 2.
 
 - Steer with the mouse or arrow keys. If the browser declines mouse capture, drag to steer.
 - Use WASD to fly and strafe, E/Q to rise and dive, and Shift to boost. Hold R to point toward the next waypoint and use W for thrust.
+- Use V to switch sites. The route initially guides you to a search area. Get within 52 m with a clear view, rescue a crew or use B to scan within 120 m for an exact fix.
+- Listen for the Widow. Thrust, guns, broken silk and sonar attract her. C switches to quiet flight, dimming the lamp and locking guns and boost. Strafe when she coils or use X to repel her.
+- Follow a cocoon’s amber threads to either tuning fork. Fly within 14 m to open the cocoon and draw the Widow away for 16 seconds. A faster option is to pulse within 20 m of the cocoon, releasing its brood. Pulse takes nine seconds to recharge.
+- Free green shuttles with X within 25 m for hull repairs and a sector chart. Sustained fire, boosting into a shuttle, or destroying a heart or cord within 24 m of it can kill the crew. Each loss costs 18 maximum hull in that sector and makes the Widow faster.
 - Hold left click or Space to fire. Close to 78 metres to break through shields. Press X to repel nearby creatures and clear hostile projectiles.
 - Press Tab to pause and open the tactical map. Drag to rotate it. White diamonds mark detours around obstacles and gold marks a hidden signal.
-- Press P to pause, M to mute, or F to toggle fullscreen. Touch players can use the two sticks and on-screen buttons.
+- Press P to pause, M to mute, or F to toggle fullscreen. On touchscreens, steer with the right stick and hold Fire separately.
 
 ## Arcade controls
 
@@ -93,6 +97,6 @@ Every third wave brings a Sentinel. Watch for the contracting orange ring before
 
 Choose **Sign in** and **Create account** on the title screen to sync campaign progress. Choose **Include this device’s guest progress** to merge an existing guest save. Pilot names are case-insensitive. Keep your password safe as there is no password recovery flow.
 
-Choose **Continue** in a mission briefing to fly from the last completed objective with a fresh hull. Checkpoints preserve objective progress, mission unlocks and echoes. Combat restarts on resume. Replay and concurrent saves keep the furthest checkpoint in each mission.
+Choose **Continue** in a mission briefing to fly from the last completed objective. Checkpoints save site order, opened cocoons, crew outcomes, mission unlocks and echoes. Combat and consumables reset on resume. Hull refills to the surviving capacity. Concurrent saves keep the furthest checkpoint in each mission, and completed replays keep your best evacuation record.
 
 Guest progress stays in the current browser. The downloadable offline edition supports guest saves. The hosted game uses the same database configuration as the leaderboard. Bun uses `scores.local.db` locally. Netlify requires `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` with table creation and write access for `/api/account`. Serve the game over HTTPS in production. Sessions expire after 30 days.

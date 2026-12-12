@@ -1,6 +1,8 @@
 import { Box3, Ray, Vector3 as V } from "three";
 import { layout, missions, type Point } from "./missions";
 import type { FlightInput } from "./flight-input";
+import { Weave } from "./weave";
+import type { Trail } from "./progress";
 import { Navigation } from "./navigation";
 
 export type Kind = "wraith" | "queen" | "nest" | "gate" | "beacon" | "memory" | "pod" | "bolt";
@@ -13,6 +15,7 @@ export interface Body {
   max: number;
   cooldown: number;
   hit: number;
+  brood?: boolean;
 }
 const sizes = { wraith: 4, queen: 18, nest: 9, gate: 15, beacon: 4, memory: 3, pod: 5, bolt: 0.85 };
 const limits = new V(177, 77, 157);
@@ -34,12 +37,47 @@ export class Sortie {
   readonly memory: Body;
   target!: Body;
   route: V[] = [];
-  index = 0;
+  readonly weave: Weave;
+  readonly order: number[];
+  readonly sites = new Map<Body, number>();
+  readonly discovered = new Set<Body>();
+  private selected = 0;
+  get index() {
+    return this.order.length;
+  }
+  get trail(): Trail {
+    const bits = (state: string) =>
+      this.weave.civilians.reduce((n, c, i) => (c.state === state ? n | (1 << i) : n), 0);
+    return {
+      order: [...this.order],
+      opened: this.weave.opened,
+      rescued: bits("rescued"),
+      lost: bits("lost"),
+    };
+  }
+  get charted() {
+    return this.discovered.has(this.target) || !this.task;
+  }
+  get bearing() {
+    if (this.charted) return this.target.pos;
+    return this.region(this.target);
+  }
+  region(site: Body) {
+    return site.pos.clone().divideScalar(56).round().multiplyScalar(56);
+  }
+  get sealed() {
+    return this.weave.sealed(this.target);
+  }
+  get blastRisk() {
+    return (
+      this.target.kind === "nest" &&
+      this.weave.civilians.some((c) => c.state === "trapped" && c.pos.distanceTo(this.target.pos) < 24)
+    );
+  }
   hp = 100;
   time = 0;
   damage = 0;
-  scare = 0;
-  blackout = 0;
+
   charge = 0;
   radio = "";
   radioUntil = 0;
@@ -54,7 +92,7 @@ export class Sortie {
   private nextSpawn = 14;
   private lastHit = -10;
   private readonly stunned = new Map<Body, number>();
-  private haunting = 0;
+
   private phaseTwo = false;
   private readonly pursuit = new Map<Body, { point: V; until: number }>();
 
@@ -66,6 +104,7 @@ export class Sortie {
     readonly level: number,
     readonly cue: (name: string) => void,
     checkpoint = 0,
+    trail?: Trail,
   ) {
     this.mission = missions[level]!;
     this.blocks = layout(level);
@@ -74,19 +113,52 @@ export class Sortie {
     );
     this.nav = new Navigation(this.walls);
     this.memory = this.add("memory", this.mission.memory);
-    this.index = checkpoint;
-    const previous = this.mission.targets[checkpoint - 1];
+    this.order = trail?.order.slice(0, checkpoint) ?? Array.from({ length: checkpoint }, (_, i) => i);
+    this.weave = new Weave(this, trail?.rescued ?? 0, trail?.lost ?? 0);
+    this.hp = this.weave.maxHull;
+    this.weave.opened = this.order.includes(this.weave.lock) || !!trail?.opened;
+    const previous = this.mission.targets[this.order.at(-1) ?? -1];
     if (previous) {
       this.origin.set(...previous.at);
       this.transmit(previous.line);
-      if (previous.shock) this.haunting = 3;
     }
     this.selectTarget();
+    if (level === 0 && !checkpoint) this.discovered.add(this.target);
   }
 
   get task() {
-    return this.mission.targets[this.index];
+    return this.mission.targets[this.selected];
   }
+
+  visible(pos: V) {
+    const direction = new V().subVectors(pos, this.origin);
+    const distance = direction.length();
+    return distance === 0 || this.clearance(this.origin, direction.normalize(), distance) >= distance;
+  }
+
+  survey(radius: number) {
+    for (const site of this.sites.keys()) {
+      if (this.origin.distanceTo(site.pos) <= radius) this.discovered.add(site);
+    }
+    this.nextRoute = 0;
+  }
+
+  focus(site: Body) {
+    const index = this.sites.get(site);
+    if (index === undefined) return;
+    this.target = site;
+    this.selected = index;
+    this.charge = this.links.get(site) ?? 0;
+    this.route = [];
+    this.nextRoute = 0;
+  }
+
+  cycle() {
+    const sites = [...this.sites.keys()];
+    if (sites.length > 1) this.focus(sites[(sites.indexOf(this.target) + 1) % sites.length]!);
+  }
+
+  private readonly links = new Map<Body, number>();
   get destination() {
     return this.task?.label ?? "Extraction gate";
   }
@@ -111,15 +183,24 @@ export class Sortie {
   }
 
   private selectTarget() {
-    const task = this.task;
-    this.target = this.add(
-      task ? (task.kind === "relay" ? "beacon" : task.kind) : "gate",
-      task?.at ?? this.mission.exit,
-    );
-    this.charge = 0;
-    this.route = [];
-    this.nextRoute = 0;
-    if (task?.kind === "queen") this.cue("boss");
+    this.mission.targets.forEach((task, i) => {
+      if (this.order.includes(i) || (task.kind === "queen" && this.index < 2)) return;
+      if ([...this.sites.values()].includes(i)) return;
+      const site = this.add(task.kind === "relay" ? "beacon" : task.kind, task.at);
+      this.sites.set(site, i);
+      if (task.kind === "queen") {
+        this.discovered.add(site);
+        this.cue("boss");
+      }
+    });
+    const next = this.sites.keys().next().value;
+    if (next) this.focus(next);
+    else {
+      this.selected = 3;
+      this.target = this.add("gate", this.mission.exit);
+      this.route = [];
+      this.nextRoute = 0;
+    }
   }
 
   private transmit(line: string) {
@@ -137,11 +218,13 @@ export class Sortie {
     }
     this.cue(this.target.max > 1 ? "destroy" : "collect");
     this.transmit(task.line);
-    this.hp = Math.min(100, this.hp + 20);
+    if (this.target.kind === "nest") this.weave.blast(this.target.pos);
+    this.hp = Math.min(this.weave.maxHull, this.hp + 10);
     this.bodies.delete(this.target);
-    this.index++;
+    this.sites.delete(this.target);
+    this.order.push(this.selected);
     this.selectTarget();
-    if (task.shock) this.haunting = [2.6, 0.55, 3.4, 1.2, 2.1][this.level]!;
+
     if (task.kind === "queen") {
       for (const b of this.bodies) if (b.kind === "bolt" || b.kind === "wraith") this.bodies.delete(b);
     } else {
@@ -163,7 +246,7 @@ export class Sortie {
     return !this.walls.some((w) => w.distanceToPoint(at) < radius);
   }
 
-  private move(pos: V, velocity: V, dt: number, radius: number) {
+  move(pos: V, velocity: V, dt: number, radius: number) {
     for (const axis of ["x", "y", "z"] as const) {
       const start = pos[axis];
       pos[axis] = Math.max(lower[axis], Math.min(limits[axis], start + velocity[axis] * dt));
@@ -174,14 +257,20 @@ export class Sortie {
     }
   }
 
-  private spawn(ambush = false) {
+  spawn(hatch?: V) {
     let count = 0;
     for (const body of this.bodies) if (body.kind === "wraith") count++;
-    if (count >= 3 + this.level) return;
+    if (count >= 3 + this.level + (hatch ? 3 : 0)) return;
+    if (hatch) {
+      const b = this.add("wraith", hatch.toArray());
+      b.brood = true;
+      b.velocity.randomDirection().multiplyScalar(32);
+      this.stunned.set(b, this.time + 0.85);
+      return;
+    }
     for (let i = 0; i < 26; i++) {
       const pos = this.origin.clone();
-      if (ambush && !i) pos.addScaledVector(this.forward, 18);
-      else pos.addScaledVector(new V().randomDirection(), 48 + Math.random() * 42);
+      pos.addScaledVector(new V().randomDirection(), 48 + Math.random() * 42);
       if (pos.x < -173 || pos.x > 173 || Math.abs(pos.y) > 73 || Math.abs(pos.z) > 153 || !this.free(pos, 5))
         continue;
       this.add("wraith", pos.toArray());
@@ -189,7 +278,7 @@ export class Sortie {
     }
   }
 
-  private hurt(amount: number) {
+  hurt(amount: number) {
     if (this.time - this.lastHit < 0.75) return;
     this.hp = Math.max(0, this.hp - amount);
     this.damage = 1;
@@ -202,6 +291,7 @@ export class Sortie {
     this.pulse = 9;
     this.pulseOrigin.copy(this.origin);
 
+    this.weave.pulse();
     this.cue("pulse");
     for (const b of this.bodies) {
       if (b.pos.distanceTo(this.origin) > 58) continue;
@@ -220,7 +310,7 @@ export class Sortie {
     let range = this.clearance(this.origin, this.forward, 250);
     let victim: Body | undefined;
     for (const body of this.bodies) {
-      if (body.max === 1 || (body === this.target && this.screened)) continue;
+      if (body.max === 1 || (this.sites.has(body) && body.pos.distanceTo(this.origin) > 78)) continue;
       delta.subVectors(body.pos, this.origin);
       const along = delta.dot(this.forward);
       const distance = delta.length();
@@ -232,18 +322,20 @@ export class Sortie {
       victim = body;
       range = along - body.radius;
     }
+    if (this.weave.shot(range)) return;
     if (!victim) {
       this.beam.copy(this.origin).addScaledVector(this.forward, range);
       return;
     }
     this.beam.copy(victim.pos);
+    if (this.weave.sealed(victim)) return;
     victim.hit = 0.12;
     this.cue("hit");
     victim.hp--;
     if (victim.kind === "queen" && victim.hp <= victim.max / 2 && !this.phaseTwo) {
       this.phaseTwo = true;
       this.transmit("OPERATOR  /  Transferring you to an available parent. Please stay on the line.");
-      this.haunting = 1.5;
+      this.weave.alarm(1);
       this.spawn();
       this.spawn();
       victim.pos.set(0, 41, 78);
@@ -251,8 +343,10 @@ export class Sortie {
       this.cue("boss");
     }
     if (victim.hp > 0) return;
-    if (victim === this.target) this.completeTarget();
-    else {
+    if (this.sites.has(victim)) {
+      this.focus(victim);
+      this.completeTarget();
+    } else {
       this.cue("destroy");
       this.bodies.delete(victim);
       this.pursuit.delete(victim);
@@ -287,6 +381,7 @@ export class Sortie {
       }
       return;
     }
+    if (this.weave.sealed(body)) return;
     if (distance < body.radius + 2) this.hurt(15);
     if (body.cooldown > 0 || distance > 155 || this.clearance(body.pos, delta, distance) < distance) return;
     const boss = body.kind === "queen";
@@ -306,36 +401,29 @@ export class Sortie {
   }
 
   update(dt: number, input: FlightInput) {
-    if (this.done || !this.hp) return;
+    if (dt <= 0 || this.done || !this.hp) return;
     this.time += dt;
     this.damage = Math.max(0, this.damage - dt * 2.5);
-    this.scare = Math.max(0, this.scare - dt);
-    this.blackout = Math.max(0, this.blackout - dt);
 
     this.pulse = Math.max(0, this.pulse - dt);
     this.firing -= dt;
-    if (this.time - this.lastHit > 7) this.hp = Math.min(100, this.hp + 3 * dt);
-    if (this.haunting > 0) {
-      this.haunting -= dt;
-      if (this.haunting <= 0) {
-        this.scare = this.level === 2 ? 0.84 : 0.52;
-        this.blackout = this.level === 2 ? 5 : 2;
-        if (this.level === 3) this.spawn();
-        this.cue("scare");
-        this.spawn(true);
-      }
-    }
+    if (this.time - this.lastHit > 9 && !this.weave.hunting)
+      this.hp = Math.min(this.weave.maxHull, this.hp + 2 * dt);
     const { yaw, pitch } = input;
     this.forward.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     this.right.set(Math.cos(yaw), 0, Math.sin(yaw));
     delta.copy(this.forward).multiplyScalar(input.forward).addScaledVector(this.right, input.strafe);
     delta.y += input.lift;
-    delta.clampLength(0, 1).multiplyScalar(input.boost ? 62 : 32);
+    const boosting = input.boost && delta.lengthSq() > 0 && !input.quiet;
+    const speed = this.weave.snared > 0 ? 6 : input.quiet ? 13 : boosting ? 62 : 32;
+    delta.clampLength(0, 1).multiplyScalar(speed);
     this.velocity.lerp(delta, 1 - Math.exp(-dt * 7));
     this.move(this.origin, this.velocity, dt, 2);
-    if (input.fire && this.time >= this.nextShot) this.shoot();
+    this.weave.update(dt, boosting, input.quiet);
+    if (!this.hp) return;
+    if (input.fire && !input.quiet && this.time >= this.nextShot) this.shoot();
 
-    if (!this.collected && this.origin.distanceTo(this.memory.pos) < 10) {
+    if (!this.collected && this.origin.distanceTo(this.memory.pos) < 10 && this.visible(this.memory.pos)) {
       this.collected = true;
       this.bodies.delete(this.memory);
       this.transmit(this.mission.recording);
@@ -358,18 +446,39 @@ export class Sortie {
       } else if (b.max > 1) this.attack(b, dt);
     }
     if (!this.hp) return;
-    if (this.task?.kind === "relay") {
-      if (this.distance <= 22) {
-        if (!this.charge) this.spawn(true);
+    for (const site of this.sites.keys()) {
+      const distance = this.origin.distanceTo(site.pos);
+      if (distance > 52 || !this.visible(site.pos)) continue;
+      if (!this.discovered.has(site)) this.nextRoute = 0;
+      this.discovered.add(site);
+      if (
+        site !== this.target &&
+        site.max === 1 &&
+        distance < (site.kind === "pod" ? 20 : this.level === 3 ? 22 : 12)
+      )
+        this.focus(site);
+    }
+    if (!this.sealed && this.task?.kind === "relay") {
+      if (this.distance <= 22 && this.visible(this.target.pos)) {
+        if (!this.charge) this.spawn();
         this.charge += dt;
+        this.links.set(this.target, this.charge);
+        this.weave.alarm(dt * 0.4);
       }
       if (this.charge >= 8) this.completeTarget();
-    } else if (this.target.max === 1 && this.distance < 12) this.completeTarget();
+    } else if (
+      !this.sealed &&
+      this.target.max === 1 &&
+      this.distance < (this.target.kind === "pod" ? 20 : 12) &&
+      this.visible(this.target.pos)
+    ) {
+      if (this.target.kind !== "pod" || this.pulse > 8.2) this.completeTarget();
+    }
 
     if (this.time >= this.nextRoute) {
       this.nextRoute = this.time + 0.8;
-      this.route = this.nav.route(this.origin, this.target.pos);
+      this.route = this.nav.route(this.origin, this.bearing);
     }
-    while (this.route.length > 1 && this.route[0]!.distanceTo(this.origin) < 5) this.route.shift();
+    while (this.route.length > 1 && this.route[0]!.distanceTo(this.origin) < 2.5) this.route.shift();
   }
 }
