@@ -72,4 +72,8 @@ online leaderboard returns a 503.
 
 ## Controls
 
-Move with your mouse or touch; the swarm hunts you and you fire automatically. Survive, rack up score, submit your name.
+Move with WASD or the arrow keys, aim with the mouse, and hold left click or Space to fire. On touchscreens, drag on the left to move and on the right to aim and fire. Use P or Escape to pause, R to restart, M to mute, and F for fullscreen where available.
+
+The title screen and pause menu let you switch between 2D Canvas and 3D WebGL without resetting the run. A wide screen with a fine pointer defaults to 3D. Phones default to 2D. The browser remembers your selection. The production build loads Three.js on demand.
+
+Every third wave brings a Sentinel. Watch for the contracting orange ring before its radial attack. Defeat it to collect a triple-shot pickup.

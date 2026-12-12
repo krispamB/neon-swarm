@@ -9,7 +9,7 @@ export interface Bullet {
   life: number;
 }
 
-export type EnemyKind = "wander" | "chaser" | "weaver" | "splitter" | "mini" | "hunter";
+export type EnemyKind = "wander" | "chaser" | "weaver" | "splitter" | "mini" | "hunter" | "sentinel";
 
 export interface Enemy {
   kind: EnemyKind;
@@ -36,6 +36,7 @@ const DEFS: Record<EnemyKind, { hp: number; r: number; color: string; score: num
   weaver: { hp: 2, r: 12, color: PALETTE.weaver, score: 150, speed: 210 },
   splitter: { hp: 2, r: 17, color: PALETTE.splitter, score: 200, speed: 95 },
   mini: { hp: 1, r: 8, color: PALETTE.mini, score: 25, speed: 260 },
+  sentinel: { hp: 36, r: 48, color: "#ff632a", score: 1500, speed: 82 },
   hunter: { hp: 3, r: 14, color: PALETTE.hunter, score: 300, speed: 300 },
 };
 
@@ -95,6 +96,14 @@ export function updateEnemy(
       e.vx += (((px - e.x) / d) * sp - e.vx) * t;
       e.vy += (((py - e.y) / d) * sp - e.vy) * t;
       e.angle = Math.atan2(e.vy, e.vx);
+      break;
+    }
+    case "sentinel": {
+      const bearing = Math.atan2(py - e.y, px - e.x);
+      const orbit = Math.sin(e.t * 0.65) * 1.35;
+      e.vx = Math.cos(bearing + orbit) * sp;
+      e.vy = Math.sin(bearing + orbit) * sp;
+      e.angle += dt * 0.7;
       break;
     }
     case "weaver": {
@@ -169,6 +178,13 @@ function strokeShape(ctx: CanvasRenderingContext2D, e: Enemy, lineWidth: number)
   ctx.beginPath();
   const r = e.r;
   switch (e.kind) {
+    case "sentinel":
+      tracePoly(ctx, 6, r, e.angle);
+      ctx.closePath();
+      tracePoly(ctx, 6, r * 0.72, -e.angle);
+      ctx.closePath();
+      tracePoly(ctx, 6, r * 0.35, e.angle);
+      break;
     case "wander":
       tracePoly(ctx, 4, r * 1.15, e.angle * 0.6);
       break;

@@ -61,8 +61,10 @@ export class Player {
     const aa = input.aimAxis;
     if (aa) {
       this.aim = Math.atan2(aa.y, aa.x);
-    } else if (!input.isTouch) {
+    } else if (!input.isTouch && input.hasMousePosition) {
       this.aim = Math.atan2(input.mouseY - this.y, input.mouseX - this.x);
+    } else if (!input.isTouch && len > 0) {
+      this.aim = Math.atan2(ay, ax);
     }
     this.fireCd -= dt;
     this.invuln -= dt;

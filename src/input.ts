@@ -20,6 +20,7 @@ export class Input {
   keys = new Set<string>();
   mouseX = 0;
   mouseY = 0;
+  hasMousePosition = false;
   mouseDown = false;
   clicked = false;
   clickX = 0;
@@ -30,83 +31,106 @@ export class Input {
   /** Virtual right thumbstick (aim + fire while held). */
   aimStick: Stick | null = null;
   private pressedOnce = new Set<string>();
+  private touchTaps = new Map<number, Axis>();
 
   constructor(target: HTMLElement) {
     window.addEventListener("keydown", (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.target instanceof HTMLElement && (
+        e.target.isContentEditable || e.target.closest("input, textarea, select, button, a[href]")
+      )) return;
       if (!e.repeat) this.pressedOnce.add(e.code);
       this.keys.add(e.code);
       if (SCROLL_KEYS.includes(e.code)) e.preventDefault();
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
-    window.addEventListener("blur", () => {
+    const reset = (): void => {
       this.keys.clear();
+      this.pressedOnce.clear();
       this.mouseDown = false;
+      this.clicked = false;
       this.moveStick = null;
       this.aimStick = null;
-    });
-    target.addEventListener("mousemove", (e) => {
-      this.mouseX = e.clientX;
-      this.mouseY = e.clientY;
-    });
-    target.addEventListener("mousedown", (e) => {
-      if (e.button === 0) {
-        this.mouseDown = true;
-        this.clicked = true;
-        this.clickX = e.clientX;
-        this.clickY = e.clientY;
-      }
-    });
-    window.addEventListener("mouseup", (e) => {
-      if (e.button === 0) this.mouseDown = false;
-    });
-    target.addEventListener("contextmenu", (e) => e.preventDefault());
-
-    // preventDefault on touchstart also suppresses the synthetic mouse events,
-    // so touch and mouse handling never double-fire.
-    target.addEventListener(
-      "touchstart",
-      (e) => {
-        e.preventDefault();
-        this.isTouch = true;
-        for (const t of Array.from(e.changedTouches)) {
-          this.clicked = true;
-          this.clickX = t.clientX;
-          this.clickY = t.clientY;
-          const stick: Stick = { id: t.identifier, ox: t.clientX, oy: t.clientY, x: t.clientX, y: t.clientY };
-          if (t.clientX < window.innerWidth / 2) {
-            if (!this.moveStick) this.moveStick = stick;
-            else if (!this.aimStick) this.aimStick = stick;
-          } else {
-            if (!this.aimStick) this.aimStick = stick;
-            else if (!this.moveStick) this.moveStick = stick;
-          }
-        }
-      },
-      { passive: false },
-    );
-    target.addEventListener(
-      "touchmove",
-      (e) => {
-        e.preventDefault();
-        for (const t of Array.from(e.changedTouches)) {
-          for (const s of [this.moveStick, this.aimStick]) {
-            if (s && s.id === t.identifier) {
-              s.x = t.clientX;
-              s.y = t.clientY;
-            }
-          }
-        }
-      },
-      { passive: false },
-    );
-    const release = (e: TouchEvent): void => {
-      for (const t of Array.from(e.changedTouches)) {
-        if (this.moveStick?.id === t.identifier) this.moveStick = null;
-        if (this.aimStick?.id === t.identifier) this.aimStick = null;
-      }
+      this.touchTaps.clear();
     };
-    target.addEventListener("touchend", release);
-    target.addEventListener("touchcancel", release);
+    window.addEventListener("blur", reset);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) reset();
+    });
+
+    const position = (e: PointerEvent): Axis => {
+      const bounds = target.getBoundingClientRect();
+      return { x: e.clientX - bounds.left, y: e.clientY - bounds.top };
+    };
+    const pointMouse = ({ x, y }: Axis): void => {
+      this.isTouch = false;
+      this.hasMousePosition = true;
+      this.mouseX = x;
+      this.mouseY = y;
+    };
+    const click = ({ x, y }: Axis): void => {
+      this.clicked = true;
+      this.clickX = x;
+      this.clickY = y;
+    };
+    const moved = (origin: Axis, point: Axis): boolean =>
+      Math.hypot(point.x - origin.x, point.y - origin.y) >= STICK_RADIUS * STICK_DEADZONE;
+
+    target.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const point = position(e);
+      if (e.pointerType !== "touch") {
+        pointMouse(point);
+        this.mouseDown = true;
+        click(point);
+        return;
+      }
+      this.isTouch = true;
+      this.mouseDown = false;
+      const { x, y } = point;
+      const stick: Stick = { id: e.pointerId, ox: x, oy: y, x, y };
+      if (x < target.clientWidth / 2) this.moveStick ??= stick;
+      else this.aimStick ??= stick;
+      this.touchTaps.set(e.pointerId, point);
+      target.setPointerCapture(e.pointerId);
+    });
+    target.addEventListener("pointermove", (e) => {
+      const point = position(e);
+      if (e.pointerType !== "touch") {
+        if (!this.moveStick && !this.aimStick) pointMouse(point);
+        if (!(e.buttons & 1)) this.mouseDown = false;
+        return;
+      }
+      const tap = this.touchTaps.get(e.pointerId);
+      if (tap && moved(tap, point)) this.touchTaps.delete(e.pointerId);
+      for (const stick of [this.moveStick, this.aimStick]) {
+        if (stick && stick.id === e.pointerId) {
+          stick.x = point.x;
+          stick.y = point.y;
+        }
+      }
+    });
+    const releaseTouch = (e: PointerEvent): void => {
+      if (this.moveStick?.id === e.pointerId) this.moveStick = null;
+      if (this.aimStick?.id === e.pointerId) this.aimStick = null;
+      this.touchTaps.delete(e.pointerId);
+    };
+    window.addEventListener("pointerup", (e) => {
+      if (e.pointerType !== "touch") {
+        if (e.button === 0 || !(e.buttons & 1)) this.mouseDown = false;
+        return;
+      }
+      const tap = this.touchTaps.get(e.pointerId);
+      const point = position(e);
+      if (tap && !moved(tap, point)) click(point);
+      releaseTouch(e);
+    });
+    window.addEventListener("pointercancel", (e) => {
+      if (e.pointerType === "touch") releaseTouch(e);
+      else this.mouseDown = false;
+    });
+    target.addEventListener("lostpointercapture", releaseTouch);
+    target.addEventListener("contextmenu", (e) => e.preventDefault());
   }
 
   private axis(s: Stick | null): Axis | null {

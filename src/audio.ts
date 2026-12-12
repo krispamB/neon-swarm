@@ -102,6 +102,11 @@ export class AudioSys {
     this.tone({ type: "square", from: 660 + Math.random() * 120, to: 220, dur: 0.08, gain: 0.045 });
   }
 
+  salvo(): void {
+    this.tone({ type: "sawtooth", from: 320, to: 48, dur: 0.38, gain: 0.08 });
+    this.noise({ dur: 0.22, gain: 0.15, filterFrom: 2000, filterTo: 200 });
+  }
+
   kill(): void {
     this.noise({ dur: 0.22, gain: 0.16, filterFrom: 3200, filterTo: 200 });
     this.tone({ type: "sine", from: 200, to: 50, dur: 0.18, gain: 0.14 });
