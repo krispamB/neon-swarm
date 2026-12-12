@@ -24,12 +24,16 @@ export class EchoAudio {
   private drone: DroneVoice[] = [];
   private machinery?: NoiseVoice;
   private air?: NoiseVoice;
+  private spiderPosition?: StereoPannerNode;
+  private spiderBreath?: NoiseVoice;
   private paused = true;
   private muted = false;
   private disposed = false;
   private lastUpdate = -Infinity;
   private nextPulse = 0;
   private nextCreak = 9;
+  private lastStalk = -Infinity;
+  private nextFootfall = 0;
   private cueTimes = new Map<string, number>();
 
   resume(): void {
@@ -60,6 +64,8 @@ export class EchoAudio {
     this.radioEcho = undefined;
     this.machinery = undefined;
     this.air = undefined;
+    this.spiderPosition = undefined;
+    this.spiderBreath = undefined;
     this.noiseBuffer = undefined;
     this.drone = [];
     this.cueTimes.clear();
@@ -122,6 +128,10 @@ export class EchoAudio {
     ];
     this.machinery = this.createNoise(context, noise, "lowpass", 104, 0.25);
     this.air = this.createNoise(context, noise, "bandpass", 470, 0.62);
+    this.spiderPosition = context.createStereoPanner();
+    this.spiderPosition.connect(this.effects);
+    this.spiderBreath = this.createNoise(context, noise, "bandpass", 760, 1.82, this.spiderPosition);
+    this.spiderBreath.filter.Q.value = 2.8;
   }
 
   private createDrone(
@@ -144,6 +154,7 @@ export class EchoAudio {
 
   private createNoise(
     context: AudioContext, buffer: AudioBuffer, type: BiquadFilterType, frequency: number, offset: number,
+    output: AudioNode = this.score!,
   ): NoiseVoice {
     const source = context.createBufferSource();
     source.buffer = buffer;
@@ -154,7 +165,7 @@ export class EchoAudio {
     filter.Q.value = 0.68;
     const gain = context.createGain();
     gain.gain.value = 0;
-    source.connect(filter).connect(gain).connect(this.score!);
+    source.connect(filter).connect(gain).connect(output);
     source.start(0, offset);
     return { source, filter, gain };
   }
@@ -203,6 +214,45 @@ export class EchoAudio {
     }
   }
 
+  stalk(time: number, proximity: number, pan: number, hunting: boolean): void {
+    const context = this.context;
+    const position = this.spiderPosition;
+    const breath = this.spiderBreath;
+    if (!context || !position || !breath || this.paused || this.muted) return;
+    if (time < this.lastStalk) {
+      this.lastStalk = -Infinity;
+      this.nextFootfall = time;
+    }
+    if (time - this.lastStalk < 0.068) return;
+    this.lastStalk = time;
+    const now = context.currentTime;
+    const nearness = Math.max(0, Math.min(1, proximity));
+    const lateral = Math.max(-1, Math.min(1, pan));
+    const breathCycle = Math.max(0, Math.sin(time * (hunting ? 2.74 : 1.82)));
+    const breathLevel = Math.max(0, (nearness - 0.44) / 0.56);
+    position.pan.setTargetAtTime(lateral * 0.87, now, 0.086);
+    breath.filter.frequency.setTargetAtTime(460 + nearness * 440 + 255 * breathCycle, now, 0.095);
+    breath.source.playbackRate.setTargetAtTime(0.81 + 0.25 * breathCycle, now, 0.16);
+    breath.gain.gain.setTargetAtTime(breathLevel * (0.055 + 0.49 * breathCycle ** 2), now, 0.13);
+
+    if (nearness <= 0.045 || time < this.nextFootfall) return;
+    this.nextFootfall = time + (hunting ? 1.35 : 2.55) + Math.random() * 1.45 - nearness * 0.7;
+    const intensity = 0.17 + nearness ** 1.4 * 0.83;
+    const edge = 570 + nearness * 1810;
+    const clicks = 2 + Math.floor(Math.random() * 3);
+    let footfall = now;
+    for (let i = 0; i < clicks; i++) {
+      const strike = edge + Math.random() * 390;
+      this.noise(footfall, strike, strike * 0.52, 0.054, 0.54 * intensity, position, 0.005, 3.2);
+      this.tone(footfall, 480 + Math.random() * 260, 180, 0.047, 0.105 * intensity, "triangle", position, 0.004);
+      footfall += 0.047 + Math.random() * 0.074;
+    }
+    if (nearness > 0.34 && Math.random() < 0.72) {
+      this.noise(footfall, edge * 0.62, edge * 1.09, 0.47, 0.54 * intensity, position, 0.115, 2.6);
+      this.noise(footfall + 0.13, edge * 1.33, edge * 0.74, 0.35, 0.32 * intensity, position, 0.068, 5.1);
+    }
+  }
+
   cue(kind: string): void {
     const context = this.context;
     const effects = this.effects;
@@ -224,12 +274,6 @@ export class EchoAudio {
       case "damage":
         this.tone(now, 116, 37, 0.56, 0.35, "triangle", effects, 0.022);
         this.noise(now, 2600, 160, 0.54, 0.49, effects, 0.018);
-        break;
-      case "scare":
-        this.tone(now, 112, 39, 0.95, 0.36, "triangle", effects, 0.025);
-        this.tone(now + 0.04, 234, 593, 0.83, 0.17, "sawtooth", effects, 0.16);
-        this.tone(now + 0.05, 262, 837, 0.69, 0.12, "sawtooth", effects, 0.12);
-        this.noise(now, 1440, 4780, 0.84, 0.53, effects, 0.065, 1.2);
         break;
       case "collect":
         [427, 641, 856].forEach((frequency, index) => {
@@ -262,6 +306,44 @@ export class EchoAudio {
         this.tone(now, 57, 165, 0.42, 0.26, "sine", effects, 0.035);
         this.tone(now + 0.1, 572, 235, 0.49, 0.065, "triangle", effects, 0.03);
         this.noise(now, 610, 2200, 0.31, 0.24, effects, 0.055);
+        break;
+      case "snare":
+        this.noise(now, 762, 2720, 0.33, 0.43, effects, 0.053, 2.4);
+        this.tone(now + 0.075, 181, 102, 0.42, 0.14, "triangle", effects, 0.019);
+        break;
+      case "sever":
+        this.noise(now, 2880, 610, 0.3, 0.45, effects, 0.006, 1.8);
+        this.tone(now + 0.06, 190, 306, 0.23, 0.09, "triangle", effects, 0.014);
+        break;
+      case "rescue":
+        this.tone(now, 392, 392, 0.47, 0.15, "sine", effects, 0.03);
+        this.tone(now + 0.17, 587.33, 587.33, 0.72, 0.14, "sine", effects, 0.055);
+        break;
+      case "loss":
+        this.tone(now, 220, 158, 0.71, 0.14, "triangle", effects, 0.072);
+        this.tone(now + 0.23, 131, 92, 0.92, 0.16, "sine", effects, 0.09);
+        this.noise(now, 1060, 430, 0.73, 0.16, effects, 0.12, 2.7);
+        break;
+      case "scan":
+        this.tone(now, 1320, 670, 0.29, 0.123, "sine", effects, 0.018);
+        this.tone(now + 0.24, 790, 640, 0.3, 0.053, "sine", effects, 0.027);
+        this.tone(now + 0.46, 714, 590, 0.31, 0.027, "sine", effects, 0.039);
+        break;
+      case "silence":
+        this.tone(now, 112, 41, 0.72, 0.18, "triangle", effects, 0.047);
+        this.noise(now, 540, 96, 0.59, 0.3, effects, 0.075, 0.72);
+        break;
+      case "lunge": {
+        const spider = this.spiderPosition ?? effects;
+        this.noise(now, 730, 2560, 0.43, 0.56, spider, 0.048, 1.7);
+        this.noise(now + 0.08, 1780, 510, 0.28, 0.4, spider, 0.022, 2.4);
+        this.tone(now + 0.105, 138, 56, 0.41, 0.24, "triangle", effects, 0.024);
+        break;
+      }
+      case "lure":
+        this.tone(now, 610, 490, 0.19, 0.095, "triangle", effects, 0.012);
+        this.tone(now + 0.15, 780, 410, 0.22, 0.086, "triangle", effects, 0.016);
+        this.tone(now + 0.34, 610, 490, 0.31, 0.048, "triangle", effects, 0.018);
         break;
     }
   }

@@ -10,8 +10,18 @@ const MUTED = "#83aabc";
 const GOLD = "#eec57d";
 const RED = "#ff798b";
 const BOX_EDGES = [
-  [0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4],
-  [0, 4], [1, 5], [2, 6], [3, 7],
+  [0, 1],
+  [1, 3],
+  [3, 2],
+  [2, 0],
+  [4, 5],
+  [5, 7],
+  [7, 6],
+  [6, 4],
+  [0, 4],
+  [1, 5],
+  [2, 6],
+  [3, 7],
 ] as const;
 
 function trace(ctx: CanvasRenderingContext2D, points: Point[], closed = false): void {
@@ -38,8 +48,17 @@ function diamond(ctx: CanvasRenderingContext2D, point: Point, radius: number): v
 }
 
 function floorGrid(ctx: CanvasRenderingContext2D, p: Project): void {
-  const corners = [[-180, -160], [180, -160], [180, 160], [-180, 160]] as const;
-  trace(ctx, corners.map(([x, z]) => p(x, FLOOR, z)), true);
+  const corners = [
+    [-180, -160],
+    [180, -160],
+    [180, 160],
+    [-180, 160],
+  ] as const;
+  trace(
+    ctx,
+    corners.map(([x, z]) => p(x, FLOOR, z)),
+    true,
+  );
   ctx.fillStyle = "rgba(19, 57, 79, .19)";
   ctx.fill();
   ctx.strokeStyle = "rgba(108, 221, 247, .33)";
@@ -71,15 +90,21 @@ function floorGrid(ctx: CanvasRenderingContext2D, p: Project): void {
 }
 
 function hulls(ctx: CanvasRenderingContext2D, f: Sortie, p: Project, sin: number, cos: number): void {
-  const hulls = f.walls.map((box) => ({
-    depth: p(box.min.x + box.max.x, box.min.y + box.max.y, box.min.z + box.max.z).depth,
-    points: [
-      p(box.min.x, box.min.y, box.min.z), p(box.max.x, box.min.y, box.min.z),
-      p(box.min.x, box.min.y, box.max.z), p(box.max.x, box.min.y, box.max.z),
-      p(box.min.x, box.max.y, box.min.z), p(box.max.x, box.max.y, box.min.z),
-      p(box.min.x, box.max.y, box.max.z), p(box.max.x, box.max.y, box.max.z),
-    ],
-  })).sort((a, b) => a.depth - b.depth);
+  const hulls = f.walls
+    .map((box) => ({
+      depth: p(box.min.x + box.max.x, box.min.y + box.max.y, box.min.z + box.max.z).depth,
+      points: [
+        p(box.min.x, box.min.y, box.min.z),
+        p(box.max.x, box.min.y, box.min.z),
+        p(box.min.x, box.min.y, box.max.z),
+        p(box.max.x, box.min.y, box.max.z),
+        p(box.min.x, box.max.y, box.min.z),
+        p(box.max.x, box.max.y, box.min.z),
+        p(box.min.x, box.max.y, box.max.z),
+        p(box.max.x, box.max.y, box.max.z),
+      ],
+    }))
+    .sort((a, b) => a.depth - b.depth);
   const visible = [
     { corners: sin > 0 ? [1, 3, 7, 5] : [0, 2, 6, 4], fill: "rgba(17, 53, 76, .43)" },
     { corners: cos > 0 ? [2, 3, 7, 6] : [0, 1, 5, 4], fill: "rgba(24, 62, 82, .46)" },
@@ -94,7 +119,11 @@ function hulls(ctx: CanvasRenderingContext2D, f: Sortie, p: Project, sin: number
     ctx.strokeStyle = "rgba(99, 202, 235, .19)";
     ctx.stroke();
     for (const face of visible) {
-      trace(ctx, face.corners.map((index) => points[index]!), true);
+      trace(
+        ctx,
+        face.corners.map((index) => points[index]!),
+        true,
+      );
       ctx.fillStyle = face.fill;
       ctx.fill();
       ctx.strokeStyle = "rgba(115, 223, 250, .51)";
@@ -105,7 +134,7 @@ function hulls(ctx: CanvasRenderingContext2D, f: Sortie, p: Project, sin: number
 
 function stem(ctx: CanvasRenderingContext2D, point: Point, floor: Point, color: string): void {
   ctx.strokeStyle = color;
-  ctx.globalAlpha = .45;
+  ctx.globalAlpha = 0.45;
   ctx.setLineDash([2, 4]);
   trace(ctx, [floor, point]);
   ctx.stroke();
@@ -126,14 +155,14 @@ function secretRegion(ctx: CanvasRenderingContext2D, f: Sortie, p: Project): voi
   const floor = p(sx, FLOOR, sz);
   stem(ctx, p(sx, sy, sz), floor, GOLD);
   const perimeter = Array.from({ length: 32 }, (_, i) => {
-    const angle = i * Math.PI / 16;
+    const angle = (i * Math.PI) / 16;
     return p(sx + Math.cos(angle) * radius, sy, sz + Math.sin(angle) * radius);
   });
   trace(ctx, perimeter, true);
   ctx.fillStyle = "rgba(238, 197, 125, .12)";
   ctx.fill();
   ctx.strokeStyle = GOLD;
-  ctx.globalAlpha = .8;
+  ctx.globalAlpha = 0.8;
   ctx.setLineDash([3, 4]);
   ctx.stroke();
   ctx.setLineDash([]);
@@ -163,8 +192,27 @@ function trajectory(ctx: CanvasRenderingContext2D, f: Sortie, p: Project): void 
 }
 
 function contacts(ctx: CanvasRenderingContext2D, f: Sortie, p: Project): void {
+  const contact = (pos: { x: number; y: number; z: number }, color: string, size = 5, open = false) => {
+    const point = p(pos.x, pos.y, pos.z);
+    stem(ctx, point, p(pos.x, FLOOR, pos.z), color);
+    ctx.strokeStyle = ctx.fillStyle = color;
+    if (open) ring(ctx, point, size);
+    else {
+      diamond(ctx, point, size);
+      ctx.fill();
+    }
+  };
+  for (const b of f.weave.bells) if (b.active >= 0) contact(b.pos, "#ff853f");
+  for (const c of f.weave.civilians) if (c.state === "trapped") contact(c.pos, "#80ffa2");
+  if (f.weave.revealed) contact(f.weave.spider, "#ee98ff", 8);
+  if (f.weave.scan > 5) for (const n of f.weave.nets) if (!n.broken) contact(n.pos, "#ee98ff", 10, true);
+  for (const b of f.sites.keys()) {
+    if (b === f.target) continue;
+    if (f.discovered.has(b)) contact(b.pos, b.max > 1 ? RED : CYAN);
+    else contact(f.region(b), CYAN, 14, true);
+  }
   for (const body of f.bodies) {
-    if (body === f.target || (body.kind !== "wraith" && body.kind !== "queen" && body.kind !== "nest")) continue;
+    if (body.kind !== "wraith") continue;
     const { x, y, z } = body.pos;
     const point = p(x, y, z);
     stem(ctx, point, p(x, FLOOR, z), RED);
@@ -177,18 +225,18 @@ function contacts(ctx: CanvasRenderingContext2D, f: Sortie, p: Project): void {
 }
 
 function objective(ctx: CanvasRenderingContext2D, f: Sortie, p: Project, w: number): void {
-  const { x, y, z } = f.target.pos;
+  const { x, y, z } = f.bearing;
   const point = p(x, y, z);
   const hostile = f.target.kind === "queen" || f.target.kind === "nest";
   stem(ctx, point, p(x, FLOOR, z), hostile ? RED : CYAN);
   ctx.strokeStyle = CYAN;
-  ring(ctx, point, 11);
+  ring(ctx, point, f.charted ? 11 : 21);
   diamond(ctx, point, 5.5);
   ctx.fillStyle = hostile ? RED : CYAN;
   ctx.fill();
   ctx.font = '11px "Space Mono", monospace';
   const name = f.destination.toUpperCase();
-  const label = `${name} · ${Math.round(f.distance)} M`;
+  const label = f.charted ? `${name} · ${Math.round(f.distance)} M` : `SEARCH · ${name}`;
   const width = ctx.measureText(label).width + 14;
   const labelX = Math.max(8, Math.min(w - width - 8, point.x + 15));
   const labelY = Math.max(77, point.y - 31);
@@ -247,7 +295,7 @@ function furniture(ctx: CanvasRenderingContext2D, f: Sortie, w: number, h: numbe
   ctx.fillStyle = MUTED;
   ctx.fillText(fit(ctx, f.mission.sector.toUpperCase(), width), margin, w < 480 ? 67 : 75);
 
-  const narrow = w < 620;
+  const narrow = w < 810;
   const legendY = h - (narrow ? 44 : 30);
   ctx.strokeStyle = "rgba(112, 224, 242, .25)";
   ctx.beginPath();
@@ -256,9 +304,18 @@ function furniture(ctx: CanvasRenderingContext2D, f: Sortie, w: number, h: numbe
   ctx.stroke();
   ctx.font = '10px "Space Mono", monospace';
   let x = margin;
-  const items = [[WHITE, "PILOT"], [CYAN, "ROUTE"], [RED, "HOSTILE"], [GOLD, "SIGNAL"]] as const;
+  const items = [
+    [WHITE, "PILOT"],
+    [CYAN, "ROUTE"],
+    [RED, "HOSTILE"],
+    [GOLD, "SIGNAL"],
+    ["#80ffa2", "CREW"],
+    ["#ff853f", "DECOY"],
+    ["#ee98ff", "WIDOW"],
+  ] as const;
   for (const [color, label] of items) {
     if (label === "SIGNAL" && f.collected) continue;
+    if (x > right - 56) break;
     ctx.fillStyle = color;
     diamond(ctx, { x: x + 3, y: legendY - 3, depth: 0 }, 3);
     ctx.fill();
@@ -281,20 +338,24 @@ export function tactical(ctx: CanvasRenderingContext2D, f: Sortie, yaw: number):
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "rgba(3, 11, 24, .95)";
   ctx.fillRect(0, 0, w, h);
-  const scale = Math.max(.08, Math.min((w - 36) / 504, (h - 164) / 394, 1.72));
+  const scale = Math.max(0.08, Math.min((w - 36) / 504, (h - 164) / 394, 1.72));
   const centerY = (h + 16) / 2;
-  const glow = ctx.createRadialGradient(w / 2, centerY, 0, w / 2, centerY, Math.min(w, h) * .58);
+  const glow = ctx.createRadialGradient(w / 2, centerY, 0, w / 2, centerY, Math.min(w, h) * 0.58);
   glow.addColorStop(0, "rgba(21, 68, 94, .5)");
-  glow.addColorStop(.68, "rgba(13, 35, 61, .23)");
+  glow.addColorStop(0.68, "rgba(13, 35, 61, .23)");
   glow.addColorStop(1, "rgba(13, 35, 61, 0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
 
-  const cos = Math.cos(yaw + .61);
-  const sin = Math.sin(yaw + .61);
+  const cos = Math.cos(yaw + 0.61);
+  const sin = Math.sin(yaw + 0.61);
   const p: Project = (x, y, z) => {
     const depth = x * sin + z * cos;
-    return { x: w / 2 + (x * cos - z * sin) * scale, y: centerY + (depth * .49 - y * .87) * scale, depth: depth * .87 + y * .49 };
+    return {
+      x: w / 2 + (x * cos - z * sin) * scale,
+      y: centerY + (depth * 0.49 - y * 0.87) * scale,
+      depth: depth * 0.87 + y * 0.49,
+    };
   };
   floorGrid(ctx, p);
   hulls(ctx, f, p, sin, cos);

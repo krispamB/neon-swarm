@@ -8,7 +8,6 @@ export interface Objective {
   at: Point;
   label: string;
   line: string;
-  shock?: boolean;
 }
 export interface Mission {
   name: string;
@@ -28,7 +27,7 @@ export const missions: Mission[] = [
     sector: "Lazarus salvage yard",
     intro:
       "You scattered June’s ashes over this yard seven years ago. At 03:16 your sister called from inside a wreck. She knew the tune you whistled at her funeral. You were alone.",
-    goal: "Fly close to all three recorders. Follow the cyan gate out.",
+    goal: "Find three recorders in any order. Fly within 12 m, then escape through the gate.",
     memory: [-150, 49, 116],
     recording: "FUNERAL TAPE  /  After the last note, a child whistles harmony from inside the urn.",
     exit: [0, 22, -135],
@@ -44,7 +43,6 @@ export const missions: Mission[] = [
         at: [-110, -39, -49],
         label: "Tug recorder",
         line: "TUG 06  /  Something’s knocking on the outside of my teeth.",
-        shock: true,
       },
       {
         kind: "beacon",
@@ -61,7 +59,7 @@ export const missions: Mission[] = [
     sector: "The votive furnace",
     intro:
       "The factory still prints death certificates. Every six seconds, another one slides out with your name on it. Inside the cooling towers, three wet hearts keep the presses running.",
-    goal: "Shoot the three furnace hearts. Use the cooling stacks for cover.",
+    goal: "Destroy three hearts from within 78 m. Evacuate nearby shuttles before the blast.",
     memory: [0, -55, -138],
     recording: "SHIFT LOG  /  We weighed the ashes. Every urn was exactly one infant tooth too heavy.",
     exit: [145, -34, 121],
@@ -77,7 +75,6 @@ export const missions: Mission[] = [
         at: [4, -40, -82],
         label: "Bellows heart",
         line: "JUNE  /  Don’t read the dates. They change when you blink.",
-        shock: true,
       },
       {
         kind: "nest",
@@ -94,7 +91,7 @@ export const missions: Mission[] = [
     sector: "Saint Agnes quarantine",
     intro:
       "The clinic separated June into the one who remembers, the one who dreams and the one who bites. Three lifepods are drifting inside. One of them has been chewing through the glass.",
-    goal: "Recover all three pods. Watch your six when the lights cut out.",
+    goal: "Pulse within 20 m of each pod to release it. Save a pulse for the trip out.",
     memory: [149, 52, -132],
     recording: "NURSE  /  At night the empty beds kneel together. We stopped asking what they pray to.",
     exit: [-143, 42, 105],
@@ -110,7 +107,6 @@ export const missions: Mission[] = [
         at: [-20, 49, -55],
         label: "Sleep ward",
         line: "DREAM  /  Wake up. It’s learnt where your camera is.",
-        shock: true,
       },
       {
         kind: "pod",
@@ -144,7 +140,6 @@ export const missions: Mission[] = [
         at: [116, -38, 4],
         label: "East dish",
         line: "YOU  /  I buried June. June buried me. Both statements verified.",
-        shock: true,
       },
       {
         kind: "relay",
@@ -161,7 +156,7 @@ export const missions: Mission[] = [
     sector: "The switchboard",
     intro:
       "A billion phones are ringing on Earth. Each caller hears someone they lost. Sever the two cords and kill the operator before anyone picks up. Then decide what to do with the last recording of June.",
-    goal: "Destroy both cords, then hunt the operator. Dodge its radial volleys.",
+    goal: "Free the crews near both cords before severing them. Hunt the operator.",
     memory: [151, -52, 125],
     recording:
       "JUNE  /  I saved the wrong note in five places. If you found them all, we can walk out of this song.",
@@ -178,7 +173,6 @@ export const missions: Mission[] = [
         at: [120, 47, -14],
         label: "Outgoing cord",
         line: "OPERATOR  /  Your call is important to us. Your body has been recycled.",
-        shock: true,
       },
       {
         kind: "queen",

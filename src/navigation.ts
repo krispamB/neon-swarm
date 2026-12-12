@@ -43,7 +43,10 @@ class Queue {
     let index = 0;
     let childIndex = 1;
     while (childIndex < size) {
-      if (childIndex + 1 < size && this.entries[childIndex + 1]!.priority < this.entries[childIndex]!.priority) {
+      if (
+        childIndex + 1 < size &&
+        this.entries[childIndex + 1]!.priority < this.entries[childIndex]!.priority
+      ) {
         childIndex++;
       }
       const child = this.entries[childIndex]!;
@@ -71,8 +74,14 @@ function gridPoint(node: number): Vector3 {
 }
 
 function inBounds(point: Vector3): boolean {
-  return point.x >= MIN[0] && point.x <= MAX[0]
-    && point.y >= MIN[1] && point.y <= MAX[1] && point.z >= MIN[2] && point.z <= MAX[2];
+  return (
+    point.x >= MIN[0] &&
+    point.x <= MAX[0] &&
+    point.y >= MIN[1] &&
+    point.y <= MAX[1] &&
+    point.z >= MIN[2] &&
+    point.z <= MAX[2]
+  );
 }
 
 function intersects(box: Box3, start: Vector3, end: Vector3): boolean {
@@ -103,7 +112,9 @@ export class Navigation {
   private generation = 0;
 
   constructor(blocks: Box3[]) {
-    this.obstacles = blocks.filter((block) => !block.isEmpty()).map((block) => block.clone().expandByScalar(CLEARANCE));
+    this.obstacles = blocks
+      .filter((block) => !block.isEmpty())
+      .map((block) => block.clone().expandByScalar(CLEARANCE));
     for (const box of this.obstacles) {
       for (const axis of [0, 1, 2] as const) {
         // Mark each positive-axis edge whose segment overlaps the padded box.
@@ -130,6 +141,16 @@ export class Navigation {
   /** Returns collision-free waypoints through to end, or an empty array if no route is available. */
   route(start: Vector3, end: Vector3): Vector3[] {
     if (!inBounds(start) || !inBounds(end)) return [];
+    // The flight collider has round corners. At a grazing contact a pilot
+    // can be inside the square padding used by the route planner. Step out
+    // along the nearest face before trying to connect to the grid.
+    const escape = this.escapePoint(start);
+    if (escape) return [escape, ...this.route(escape, end)];
+    const approach = this.escapePoint(end);
+    if (approach) {
+      const path = this.route(start, approach);
+      return path.length ? [...path, end] : [];
+    }
     if (this.clear(start, end)) return [end.clone()];
 
     const startNodes = this.connections(start);
@@ -160,11 +181,31 @@ export class Navigation {
         const next = node + DIRECTIONS[axis];
         const previous = node - DIRECTIONS[axis];
         const mask = DIRECTIONS_MASK[axis];
-        if (position[axis] + 1 < LIMITS[axis] && !(this.blockedEdges[node]! & mask)) enqueue(next, cost + 1, node);
+        if (position[axis] + 1 < LIMITS[axis] && !(this.blockedEdges[node]! & mask))
+          enqueue(next, cost + 1, node);
         if (position[axis] > 0 && !(this.blockedEdges[previous]! & mask)) enqueue(previous, cost + 1, node);
       }
     }
     return [];
+  }
+
+  private escapePoint(point: Vector3) {
+    const box = this.obstacles.find((b) => b.containsPoint(point));
+    if (!box) return;
+    const candidates: Vector3[] = [];
+    for (const axis of ["x", "y", "z"] as const) {
+      for (const offset of [box.min[axis] - 1, box.max[axis] + 1]) {
+        const next = point.clone();
+        next[axis] = offset;
+        if (
+          next.distanceTo(point) < 3.1 &&
+          inBounds(next) &&
+          !this.obstacles.some((b) => b.containsPoint(next))
+        )
+          candidates.push(next);
+      }
+    }
+    return candidates.sort((a, b) => a.distanceToSquared(point) - b.distanceToSquared(point))[0];
   }
 
   private clear(start: Vector3, end: Vector3): boolean {
@@ -172,7 +213,11 @@ export class Navigation {
   }
 
   private connections(point: Vector3): Set<number> {
-    const [x, y, z] = point.toArray().map((value, axis) => Math.round((value - MIN[axis]!) / CELL)) as [number, number, number];
+    const [x, y, z] = point.toArray().map((value, axis) => Math.round((value - MIN[axis]!) / CELL)) as [
+      number,
+      number,
+      number,
+    ];
     const nodes = new Set<number>();
     for (let iz = Math.max(0, z - 1); iz <= Math.min(Z_COUNT - 1, z + 1); iz++) {
       for (let iy = Math.max(0, y - 1); iy <= Math.min(Y_COUNT - 1, y + 1); iy++) {
@@ -192,7 +237,7 @@ export class Navigation {
     }
     const waypoints: Vector3[] = [];
     let anchor = start;
-    for (let remaining = reverse.length - 1; remaining >= 0;) {
+    for (let remaining = reverse.length - 1; remaining >= 0; ) {
       let next = 0;
       while (next < remaining && !this.clear(anchor, reverse[next]!)) next++;
       anchor = reverse[next]!;

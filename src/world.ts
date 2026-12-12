@@ -503,7 +503,7 @@ export function buildWorld(scene: THREE.Scene, level: number, blocks: Block[]): 
   const world = new THREE.Group();
   world.name = `Campaign environment ${theme.name}`;
   scene.add(world);
-  scene.fog = new THREE.Fog(theme.fog, 165, 675);
+  scene.fog = new THREE.Fog(theme.fog, 68, 355);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 28, 18), skyMaterial(theme, level));
   sky.name = "Nebula and planet";
   sky.renderOrder = -100;
@@ -516,10 +516,10 @@ export function buildWorld(scene: THREE.Scene, level: number, blocks: Block[]): 
   const dust = motes(world, theme);
   boundary(world, theme);
 
-  const ambient = new THREE.HemisphereLight(0xc4d8ff, theme.orbital, 1.63);
-  const key = new THREE.DirectionalLight(0xdfebff, 2.1);
+  const ambient = new THREE.HemisphereLight(0xc4d8ff, theme.orbital, 0.83);
+  const key = new THREE.DirectionalLight(0xdfebff, 1.54);
   key.position.set(-159, 145, -142);
-  const fill = new THREE.DirectionalLight(theme.glow, 0.93);
+  const fill = new THREE.DirectionalLight(theme.glow, 0.43);
   fill.position.set(132, -62, 111);
   scene.add(ambient, key, fill);
 

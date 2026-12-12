@@ -141,7 +141,13 @@ function showForm() {
   password.autocomplete = register ? "new-password" : "current-password";
   dialog.classList.toggle("signed", !!name);
   const guest = read(guestKey);
-  transfer.parentElement!.hidden = !!name || !(guest.checkpoints.some(Boolean) || guest.memories.length);
+  transfer.parentElement!.hidden =
+    !!name ||
+    !(
+      guest.checkpoints.some(Boolean) ||
+      guest.memories.length ||
+      guest.trails.some((t) => t.opened || t.rescued || t.lost)
+    );
   if (name) {
     const save = currentSave();
     status.textContent =

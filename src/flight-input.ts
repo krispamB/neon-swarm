@@ -45,6 +45,8 @@ export class FlightInput {
   forward = 0;
   strafe = 0;
   lift = 0;
+  quiet = false;
+  touchFire = false;
   boost = false;
   fire = false;
   moveStick: FlightStick | null = null;
@@ -200,7 +202,7 @@ export class FlightInput {
     this.strafe = Math.max(-1, Math.min(1, axis("KeyD", "KeyA") + move.x));
     this.lift = axis("KeyE", "KeyQ");
     this.boost = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
-    this.fire = this.mouseDown || this.keys.has("Space") || this.aimStick !== null;
+    this.fire = this.mouseDown || this.keys.has("Space") || this.touchFire;
 
     const steeringStep = 1 - Math.exp(-40 * dt);
     const yaw = this.mouseYaw * steeringStep;
@@ -224,6 +226,7 @@ export class FlightInput {
     this.lift = 0;
     this.boost = false;
     this.fire = false;
+    this.touchFire = false;
     const sticks = [this.moveStick, this.aimStick];
     this.moveStick = null;
     this.aimStick = null;
@@ -234,6 +237,7 @@ export class FlightInput {
   }
 
   reset(): void {
+    this.quiet = false;
     this.release();
     this.yaw = 0;
     this.pitch = 0;
