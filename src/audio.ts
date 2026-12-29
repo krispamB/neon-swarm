@@ -1,3 +1,5 @@
+import shootUrl from "./shoot.wav";
+
 interface ToneOpts {
   type?: OscillatorType;
   from: number;
@@ -16,7 +18,7 @@ interface NoiseOpts {
 }
 
 /**
- * Everything is synthesized live with WebAudio — no audio files.
+ * Synthesized live with WebAudio, except the player's shot (shoot.wav).
  * unlock() must be called from a user-gesture event handler.
  */
 export class AudioSys {
@@ -29,6 +31,17 @@ export class AudioSys {
   private nextStep = 0;
   private step = 0;
   private lastShot = 0;
+  private shotBuf: AudioBuffer | null = null;
+  // Fetched up front so the sample is ready to decode on the first gesture.
+  private readonly shotData = fetch(shootUrl)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.arrayBuffer();
+    })
+    .catch((err) => {
+      console.warn("Shot sound failed to load, using synth fallback:", err);
+      return null;
+    });
 
   unlock(): void {
     if (this.ctx) {
@@ -47,6 +60,17 @@ export class AudioSys {
     const d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noiseBuf = buf;
+    void this.loadShot(ctx);
+  }
+
+  private async loadShot(ctx: AudioContext): Promise<void> {
+    const data = await this.shotData;
+    if (!data) return;
+    try {
+      this.shotBuf = await ctx.decodeAudioData(data);
+    } catch (err) {
+      console.warn("Shot sound failed to decode, using synth fallback:", err);
+    }
   }
 
   toggleMute(): boolean {
@@ -96,9 +120,20 @@ export class AudioSys {
 
   shoot(): void {
     const ctx = this.ctx;
-    if (!ctx) return;
+    if (!ctx || !this.master) return;
     if (ctx.currentTime - this.lastShot < 0.04) return;
     this.lastShot = ctx.currentTime;
+    if (this.shotBuf) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.shotBuf;
+      src.playbackRate.value = 0.96 + Math.random() * 0.08;
+      const g = ctx.createGain();
+      // Rapid fire overlaps ~3 shots, so keep each one well under the mix.
+      g.gain.value = 0.16;
+      src.connect(g).connect(this.master);
+      src.start();
+      return;
+    }
     this.tone({ type: "square", from: 660 + Math.random() * 120, to: 220, dur: 0.08, gain: 0.045 });
   }
 
